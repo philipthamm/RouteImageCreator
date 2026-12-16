@@ -23,8 +23,9 @@ export function mapStyleTransform(showLabels: boolean): MapOptions['transformSty
   return (_previous, style) => ({
     ...style,
     layers: style.layers
-      // Road labels use shield icons as backgrounds, so hide the entire label layer.
-      .filter((layer) => !(layer.type === 'symbol' && layer['source-layer'] === 'transportation_name'))
+      // These label layers include road shields and settlement dots as icons.
+      .filter((layer) => !(layer.type === 'symbol'
+        && (layer['source-layer'] === 'transportation_name' || layer['source-layer'] === 'place')))
       .map((layer) => layer.type === 'symbol' && layer.layout?.['text-field'] !== undefined
         ? { ...layer, layout: { ...layer.layout, 'text-field': '' } }
         : layer),
