@@ -8,7 +8,7 @@ setWorkerUrl(workerUrl)
 const exportProtocol = 'route-export'
 addProtocol(exportProtocol, async ({ url }, { signal }) => {
   const response = await fetch(url.replace(`${exportProtocol}://`, 'https://'), { signal })
-  if (!response.ok) throw new Error(`Kartenkachel konnte nicht geladen werden (HTTP ${response.status}).`)
+  if (!response.ok) throw new Error(`Map tile could not be loaded (HTTP ${response.status}).`)
   return { data: await response.arrayBuffer() }
 })
 
@@ -44,15 +44,15 @@ export function waitForMap(map: Map, timeout = 40_000): Promise<void> {
     }
     function failed(event: object) {
       cleanup()
-      reject(new Error('Kartendaten, Schriften oder Symbole konnten für den Export nicht geladen werden.', { cause: "error" in event ? event.error : event }))
+      reject(new Error('Map data, fonts, or symbols could not be loaded for export.', { cause: "error" in event ? event.error : event }))
     }
     function contextLost() {
       cleanup()
-      reject(new Error('Die Grafikverbindung (WebGL) ging während des Exports verloren.'))
+      reject(new Error('The WebGL context was lost during export.'))
     }
     const timer = window.setTimeout(() => {
       cleanup()
-      reject(new Error('Zeitlimit beim Laden der Karte erreicht. Bitte versuche den Export erneut.'))
+      reject(new Error('Map loading timed out. Try exporting again.'))
     }, timeout)
     canvas.addEventListener('webglcontextlost', contextLost)
     map.on('error', failed)

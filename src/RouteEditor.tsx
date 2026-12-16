@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type PointerEvent } from 'react'
-import type { Map } from 'maplibre-gl'
+import type { Map as LibreMap } from 'maplibre-gl'
 import { drawAttribution } from './attribution'
 import { distance, simplify, smooth, type Point } from './geometry'
 import type { Size } from './printFrame'
@@ -14,20 +14,21 @@ export interface EditCallbacks {
 }
 
 interface Props extends EditCallbacks {
-  map: Map | null
+  map: LibreMap | null
   size: Size
   scale: number
   project: Project
   selected: string | null
   tool: Tool
   ready: boolean
+  onPinch: (from: Point, to: Point, factor: number) => void
 }
 
 type Gesture =
   | { kind: 'draw'; pointer: number; points: Point[] }
   | { kind: 'stop'; pointer: number; start: Point; id: string | null; moved: boolean; coordinate?: Coordinate }
 
-function coordinateAt(map: Map, point: Point, anchor?: number): Coordinate {
+function coordinateAt(map: LibreMap, point: Point, anchor?: number): Coordinate {
   const { lng, lat } = map.unproject([point.x, point.y])
   return [anchor === undefined ? wrapLongitude(lng) : nearestLongitude(lng, anchor), Math.max(-maxLatitude, Math.min(maxLatitude, lat))]
 }
@@ -36,6 +37,8 @@ export function RouteEditor(props: Props) {
   const { map, size, scale, project, selected, tool, ready } = props
   const element = useRef<HTMLCanvasElement>(null)
   const gesture = useRef<Gesture | null>(null)
+  const touches = useRef(new Map<number, Point>())
+  const pinching = useRef(false)
   const render = useRef<() => void>(() => {})
   const ratio = Math.min(3, Math.max(0.5, (window.devicePixelRatio || 1) * scale))
   const width = Math.max(1, Math.round(size.width * ratio))
@@ -54,7 +57,7 @@ export function RouteEditor(props: Props) {
         ? { id: active.id, coordinate: active.coordinate }
         : undefined
       drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' ? selected : null })
-      drawAttribution(context, size)
+      if (!project.noInfoContainer) drawAttribution(context, size)
     }
     let frame = 0
     const schedule = () => {
@@ -74,6 +77,8 @@ export function RouteEditor(props: Props) {
 
   useLayoutEffect(() => {
     gesture.current = null
+    touches.current.clear()
+    pinching.current = false
     render.current()
   }, [map, size, tool, ready])
 
@@ -86,7 +91,18 @@ export function RouteEditor(props: Props) {
   }
 
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
-    if (!map || !ready || tool === 'pan' || !event.isPrimary || event.button !== 0 || gesture.current) return
+    if (!map || !ready || tool === 'pan' || event.button !== 0) return
+    if (event.pointerType === 'touch') {
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      event.currentTarget.setPointerCapture(event.pointerId)
+      if (touches.current.size >= 2) {
+        pinching.current = true
+        // Discard the first finger's draft when it becomes a two-finger gesture.
+        gesture.current = null
+        render.current()
+      }
+    }
+    if (!event.isPrimary || pinching.current || gesture.current) return
     const point = pointAt(event)
     if (tool === 'draw') {
       gesture.current = { kind: 'draw', pointer: event.pointerId, points: [point] }
@@ -103,6 +119,12 @@ export function RouteEditor(props: Props) {
   }
 
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    if (touches.current.has(event.pointerId)) {
+      const before = pinchPosition(touches.current)
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      const after = pinchPosition(touches.current)
+      if (before && after) props.onPinch(before.center, after.center, Math.max(1, after.distance) / Math.max(1, before.distance))
+    }
     const active = gesture.current
     if (!map || !active || active.pointer !== event.pointerId) return
     if (active.kind === 'draw') {
@@ -120,7 +142,13 @@ export function RouteEditor(props: Props) {
     render.current()
   }
 
+  function endTouch(event: PointerEvent<HTMLCanvasElement>) {
+    touches.current.delete(event.pointerId)
+    if (!touches.current.size) pinching.current = false
+  }
+
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    endTouch(event)
     const active = gesture.current
     if (!map || !active || active.pointer !== event.pointerId) return
     gesture.current = null
@@ -142,6 +170,7 @@ export function RouteEditor(props: Props) {
   }
 
   function pointerCancel(event: PointerEvent<HTMLCanvasElement>) {
+    endTouch(event)
     if (gesture.current?.pointer !== event.pointerId) return
     gesture.current = null
     render.current()
@@ -162,8 +191,17 @@ export function RouteEditor(props: Props) {
   />
 }
 
-function toCoordinates(map: Map, points: Point[]) {
+function toCoordinates(map: LibreMap, points: Point[]) {
   const coordinates: Coordinate[] = []
   for (const point of points) coordinates.push(coordinateAt(map, point, coordinates.at(-1)?.[0]))
   return coordinates
+}
+
+function pinchPosition(touches: Map<number, Point>) {
+  if (touches.size < 2) return
+  const [first, second] = touches.values()
+  return {
+    center: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+    distance: distance(first, second),
+  }
 }

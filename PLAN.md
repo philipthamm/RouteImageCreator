@@ -1,306 +1,294 @@
-# Reisekarten-Editor – Implementierungsplan
+# Travel Map Editor Implementation Plan
 
-## 1. Ziel
+## 1. Goal
 
-Eine schlanke Web-App zur Erstellung hochauflösender Reisekarten für Fotobücher. Der Benutzer legt ein Druckformat und einen Kartenausschnitt fest, zeichnet eine ungefähre Reiseroute freihändig auf der Karte, markiert bei Bedarf einzelne Stopps und exportiert das gestaltete Kartenbild.
+Build a lightweight web app for creating high-resolution travel maps for photo books. The user chooses a print format and map area, sketches an approximate route freehand, adds optional stops, and exports the finished map image.
 
-Die Route dient ausschließlich der visuellen Darstellung. Sie muss weder Straßen folgen noch geografisch exakt abgefahren werden. Auch Flug-, Schiffs- und Wanderrouten sollen möglich sein.
+Routes are for display. A route may cross roads, water, or terrain and can represent flying, sailing, or walking.
 
-Die Anwendung soll ohne eigenes Backend, Benutzerkonto oder kostenpflichtige Karten-API auskommen und als statische Website (z. B. GitHub Pages) betrieben werden können.
+The app runs without a backend, account, or paid map API and supports static hosting such as GitHub Pages.
 
-## 2. Bedienkonzept
+## 2. Editor
 
-Ein einziger Editor mit durchgehend sichtbarer Karte. Keine mehrseitigen Assistenten, keine überflüssigen Überschriften, Erklärtexte oder dekorativen Elemente. Kompakte Werkzeugleiste und eine übersichtliche Einstellungsleiste. Die Karte steht im Mittelpunkt.
+Use a single editor with the map always visible, a compact toolbar, and focused settings. Keep labels and instructions brief. Use tabs so the map and settings are reachable together on mobile.
 
-Empfohlener Ablauf:
+Suggested workflow
 
-1. Druckformat und Ausrichtung wählen.
-2. Karte verschieben und zoomen, bis der gewünschte Ausschnitt im Auswahlrahmen liegt.
-3. Kartenstil auswählen.
-4. Route freihändig zeichnen und Stopps markieren.
-5. Darstellung der Route und der Stopps anpassen.
-6. Bild exportieren oder Projekt speichern.
+1. Choose the print format and orientation.
+2. Pan and zoom the map until the desired area is inside the print frame.
+3. Choose a map style.
+4. Sketch the route and add stops.
+5. Adjust route and stop styling.
+6. Export the image or save the project.
 
-Alle Einstellungen bleiben jederzeit änderbar. Ein Wechsel des Formats, des Kartenstils oder des Kartenausschnitts darf die gezeichnete Route nicht löschen oder verzerren.
+Users can change settings at any time. Format, style, and map-area changes preserve the geographic route coordinates. An editing zoom provides a closer view while drawing routes or placing stops and keeps the print area fixed.
 
-## 3. Funktionale Anforderungen
+## 3. Functional requirements
 
-### 3.1 Druckformat und Kartenausschnitt
+### 3.1 Print format and map area
 
-Das Ausgabeformat muss vor der Auswahl des Kartenausschnitts festgelegt werden können. Der Auswahlrahmen entspricht jederzeit dem Seitenverhältnis des gewählten Druckformats.
+The user can choose the output format before positioning the map. The frame always matches the chosen paper aspect ratio.
 
-Unterstützte Formate:
-
-| Format | Abmessungen (Hochformat) | Pixel bei 300 dpi |
+| Format | Portrait dimensions | Pixels at 300 dpi |
 | --- | --- | --- |
-| DIN A5 | 148 × 210 mm | 1748 × 2480 |
-| DIN A4 | 210 × 297 mm | 2480 × 3508 |
-| DIN A3 | 297 × 420 mm | 3508 × 4961 |
-| Quadratisch | 300 × 300 mm (Vorgabe) | 3543 × 3543 |
-| Benutzerdefiniert | Breite und Höhe in mm | Automatisch berechnet |
+| A5 | 148 × 210 mm | 1748 × 2480 |
+| A4 | 210 × 297 mm | 2480 × 3508 |
+| A3 | 297 × 420 mm | 3508 × 4961 |
+| Square | 300 × 300 mm by default | 3543 × 3543 |
+| Custom | Width and height in mm | Calculated |
 
-- Hoch- und Querformat für nicht quadratische Formate.
-- Standardvorschlag: DIN A4, Querformat, 300 dpi.
-- Fester, zentrierter Auswahlrahmen mit abgedunkeltem Kartenbereich außerhalb des Rahmens.
-- Die Karte kann unter dem Rahmen frei verschoben und gezoomt werden.
-- Der Rahmen passt sich an Fenstergröße und gewähltes Seitenverhältnis an.
-- Abmessungen in mm und resultierende Pixelauflösung anzeigen.
-- Nur der Inhalt innerhalb des Rahmens wird exportiert (WYSIWYG).
-- Formatänderungen sind auch nach dem Zeichnen möglich; die Route bleibt geografisch unverändert.
+- Offer portrait and landscape for non-square formats.
+- Default to A4 landscape at 300 dpi.
+- Use a centered, fixed frame and shade the area outside it.
+- Allow users to pan and zoom the map under the frame.
+- Fit the frame to the window and paper aspect ratio.
+- Show the dimensions in millimeters and pixels.
+- Export the content inside the frame.
+- Preserve geographic route coordinates when the paper format changes.
 
-### 3.2 Karte
+### 3.2 Map
 
-- Interaktive vektorbasierte Karte auf Basis von OpenStreetMap-Daten.
-- Verschieben, Zoomen und übliche Kartenbedienung.
-- Für die erste Version eine zweidimensionale, nach Norden ausgerichtete Karte ohne Neigung verwenden, um Auswahl und Export einfach und reproduzierbar zu halten.
-- Mehrere Kartenstile anbieten, zunächst verfügbare OpenFreeMap-Stile, beispielsweise Liberty, Positron und Bright.
-- Minimalistische und kontrastarme Stile sollen sich besonders gut für Fotobücher eignen.
-- Eine topografische Ansicht mit Gelände/Höhenlinien ist optional, sofern eine geeignete freie Datenquelle mit kompatiblen Nutzungsbedingungen und Exportmöglichkeiten verfügbar ist. Keine kostenpflichtige API als Voraussetzung.
-- Beim Stilwechsel bleiben Route und Stopps erhalten.
-- Erforderliche Quellen- und Lizenzangaben sowohl in der Anwendung als auch lesbar im exportierten Bild darstellen. Vor Implementierung die aktuellen Bedingungen der verwendeten Karten-, Stil- und Tile-Dienste prüfen.
+- Use an interactive vector map based on OpenStreetMap data.
+- Support panning, zooming, and familiar map interactions.
+- Start with a two-dimensional, north-up map to keep framing and exports reproducible.
+- Offer OpenFreeMap styles such as Liberty, Positron, and Bright.
+- Include subtle, low-contrast styles suitable for photo books.
+- Treat terrain or contour lines as an optional enhancement if a free source supports the required usage and export.
+- Preserve routes and stops across map style changes.
+- Review current terms for the map data, styles and tile service. Keep source credits legible in the app and in the default export, and make the credits available for placement beside the map in print layouts.
 
-### 3.3 Routen zeichnen und bearbeiten
+### 3.3 Drawing and editing routes
 
-- Werkzeugmodi: Karte verschieben, Route zeichnen, Stopp setzen.
-- Im Zeichenmodus zeichnet der Benutzer mit gedrückter linker Maustaste eine beliebige Route. Währenddessen ist das Verschieben der Karte deaktiviert.
-- Die Mauspositionen werden in geografische Koordinaten umgerechnet und gespeichert.
-- Die Darstellung folgt nicht automatisch dem Straßennetz; keine Routing-API und kein Map Matching.
-- Die Route kann als ein oder mehrere zusammenhängende Abschnitte gezeichnet werden; getrennte Abschnitte nicht unbeabsichtigt durch gerade Linien verbinden.
-- Unnötig dicht erfasste Koordinaten reduzieren und die Linie behutsam glätten, ohne markante Richtungswechsel zu verlieren.
-- Routenpunkte entlang der projizierten Linie mit gleichmäßigen visuellen Abständen darstellen. Die Mausgeschwindigkeit darf die Punktverteilung nicht beeinflussen.
-- Zeichnung sofort in der Karte anzeigen.
-- Undo/Redo für Bearbeitungsschritte (mindestens Zeichnen, Stopps und Löschen).
-- Route löschen und neu zeichnen können.
+- Provide Pan, Draw, and Stop tools.
+- In Draw mode, sketch freehand with the primary pointer. Reserve map panning for the Pan tool and keep the print frame fixed during editing.
+- Let users zoom the editing view without changing the saved print area.
+- Convert pointer positions to stored geographic coordinates.
+- Let routes run independently of street geometry and avoid routing or map matching.
+- Keep separate strokes as distinct route segments.
+- Reduce overly dense points and gently smooth lines while preserving distinct turns.
+- Space route dots evenly along the projected line, regardless of pointer speed.
+- Show drawing feedback immediately.
+- Support undo and redo for drawing, stops, and deletion.
+- Allow users to clear and redraw the route.
 
-### 3.4 Stopps
+### 3.4 Stops
 
-- Stopps durch Klick auf die Karte unabhängig von der gezeichneten Route setzen.
-- Stopps als größere Markierungen darstellen, die sich von den normalen Routenpunkten unterscheiden.
-- Stopps auswählen, verschieben und löschen können.
-- Optionale Nummerierung in der Reihenfolge der Erstellung.
-- Stopps müssen nicht auf Straßen oder direkt auf der Route liegen.
+- Let users place stops anywhere on the map independently of the route.
+- Render stops larger than route dots.
+- Allow selecting, moving, and deleting stops.
+- Offer numbering in creation order.
 
-### 3.5 Gestaltung
+### 3.5 Styling
 
-Routenstil unabhängig von der gespeicherten Geometrie verwalten. Änderungen werden sofort in der Kartenansicht sichtbar.
+Store route and stop styles independently from geometry and show changes immediately.
 
-Routeneinstellungen:
+Route controls include a color picker and presets, dotted, dashed or solid patterns, dot size or line width, dot or dash spacing, and opacity.
 
-- Farbe (Farbauswahl und wenige sinnvolle Presets).
-- Stil: gepunktet, gestrichelt oder durchgezogene Linie.
-- Punktgröße bzw. Linienbreite.
-- Punkt- bzw. Strichabstand.
-- Deckkraft.
+Stop controls include color, size, a contrasting outline, and numbering.
 
-Stoppeinstellungen:
+Default to a visible dotted route on a restrained map. Define symbol sizes and spacing relative to a fixed logical design area to keep them proportional at different export resolutions.
 
-- Farbe und Größe.
-- Optionaler kontrastierender Rand.
-- Nummerierung ein-/ausblenden.
+### 3.6 Image export
 
-Die Standardgestaltung soll eine gut erkennbare, gepunktete Route auf einer zurückhaltenden Karte ergeben. Die visuelle Größe und Abstände der Symbole werden relativ zur Ausgabe bzw. zu einer festen logischen Entwurfsfläche definiert, damit sie bei unterschiedlichen Exportauflösungen proportional gleich aussehen.
+- Use lossless PNG as the primary format. JPEG is optional.
+- Default to 300 dpi and offer 600 dpi.
+- Compute each output dimension with `round(mm / 25.4 * dpi)`.
+- Include the selected map area, route, stops, and the default credit block. Keep toolbar, frame, and the shaded area outside the output.
+- Offer **No info Container** for layouts that place map credits separately.
+- Render the map and overlays again at the requested resolution.
+- Preserve the exact geographic area and keep label placement, stroke weights, spacing, and markers proportional to the print preview.
+- Preserve the geographic area when increasing the resolution to 600 dpi.
+- Wait for styles, tiles, symbols, fonts, and overlays before reading the image.
+- Write DPI metadata explicitly when possible (PNG pHYs or JPEG JFIF/EXIF). Pixel dimensions determine how much detail is available for printing.
+- Respect WebGL texture, renderbuffer, canvas, and memory limits. Report unsupported resolutions. Segmented export is a possible later enhancement.
+- Report missing tiles, CORS errors, and WebGL context loss before exporting.
+- Use a descriptive filename such as `travel-map-a4-300dpi.png`.
 
-### 3.6 Bildexport
+### 3.7 Saving and restoring projects
 
-- PNG als primäres, verlustfreies Exportformat.
-- JPEG optional als weiteres Format.
-- Auflösung: standardmäßig 300 dpi, optional 600 dpi.
-- Pixelmaße pro Achse berechnen: `round(mm / 25.4 * dpi)`.
-- Das Ergebnis enthält ausschließlich den gewählten Kartenausschnitt inklusive Route, Stopps und notwendiger Quellenangaben. Keine Werkzeugleisten, Bedienelemente, Auswahlrahmen oder abgedunkelten Bereiche.
-- Kein bloßes Hochskalieren eines Screenshots der Browseransicht. Karte und Overlays müssen in der gewünschten Zielauflösung neu gerendert werden.
-- Beim Export muss der geografische Ausschnitt exakt erhalten bleiben. Kartenbeschriftungen, Linienbreiten, Punktabstände und Marker sollen der Vorschau proportional entsprechen.
-- Bei einer Ausgabe mit 600 dpi gegenüber 300 dpi sollen sich Pixelauflösung und Details erhöhen, nicht der dargestellte geografische Ausschnitt.
-- Vor dem Auslesen warten, bis Stil, Kartenkacheln, Symbole, Schriften und Overlays geladen bzw. gerendert sind.
-- Exportauflösung und tatsächliche DPI-Metadaten unterscheiden: DPI-Metadaten nach Möglichkeit explizit schreiben (PNG pHYs bzw. JPEG JFIF/EXIF). Die Pixelabmessungen sind für die Druckqualität maßgeblich; die Browser-Standardkodierung allein garantiert keine 300-dpi-Metadaten.
-- WebGL-Textur-, Renderbuffer-, Canvas- und Speichergrenzen zur Laufzeit berücksichtigen. Falls eine Auflösung nicht unterstützt wird, eine verständliche Meldung ausgeben; segmentweiser Export ist eine mögliche spätere Erweiterung.
-- Fehler durch fehlende Kartenkacheln, CORS oder WebGL-Kontextverlust sichtbar melden; keine unvollständigen Bilder stillschweigend exportieren.
-- Dateiname sinnvoll vorbelegen, beispielsweise `reisekarte-a4-300dpi.png`.
+- Save the current project automatically in the browser using LocalStorage, with IndexedDB available if needed.
+- Allow exporting and importing project JSON.
+- Save format, orientation, DPI, map area, map style, route geometry, stops, and appearance settings.
+- Version the project format and validate imports.
+- Keep project files limited to project settings and geometry.
+- Keep storage local to the browser.
 
-### 3.7 Projekte speichern und laden
+## 4. Technology
 
-- Automatisches lokales Speichern des aktuellen Projekts im Browser (LocalStorage, bei Bedarf IndexedDB).
-- Projekt als JSON-Datei exportieren und importieren.
-- Speichern von Format, Ausrichtung, DPI, Kartenausschnitt, Kartenstil, Routengeometrie, Stopps und allen Darstellungsparametern.
-- Versionsfeld für das Dateiformat vorsehen; importierte Daten validieren.
-- Keine Bild- oder Kartenkacheldaten in die Projektdatei einbetten.
-- Keine Cloud-Synchronisation oder Benutzerkonten.
-
-## 4. Technologiestack
-
-| Bereich | Vorschlag |
+| Area | Choice |
 | --- | --- |
-| Sprache | TypeScript |
+| Language | TypeScript |
 | Frontend | React + Vite |
 | Styling | Tailwind CSS |
-| Kartenrenderer | MapLibre GL JS |
-| Kartendaten und initiale Stile | OpenFreeMap / OpenStreetMap |
-| Geometrie | GeoJSON, eigene einfache Algorithmen; Turf.js nur bei Bedarf |
-| Export | MapLibre/WebGL + Canvas, bei Bedarf separater Export-Renderer |
-| Speicherung | LocalStorage und versioniertes JSON |
-| Tests | Vitest, Playwright |
-| Deployment | Statischer Vite-Build auf GitHub Pages |
+| Map renderer | MapLibre GL JS |
+| Map data and initial styles | OpenFreeMap / OpenStreetMap |
+| Geometry | GeoJSON and small geometry algorithms, with Turf.js available if needed |
+| Export | MapLibre/WebGL + Canvas with a separate export renderer as needed |
+| Storage | LocalStorage and versioned JSON |
+| Tests | Vitest and Playwright |
+| Deployment | Static Vite build on GitHub Pages |
 
-Referenzen (aktuelle API und Nutzungsbedingungen bei der Umsetzung prüfen):
+Review the current APIs and usage terms during implementation. [OpenFreeMap](https://openfreemap.org/) · [MapLibre GL JS documentation](https://maplibre.org/maplibre-gl-js/docs/) · [OpenStreetMap copyright](https://www.openstreetmap.org/copyright) · [OpenStreetMap attribution](https://www.openstreetmap.org/about/attribution)
 
-- https://openfreemap.org/
-- https://maplibre.org/maplibre-gl-js/docs/
-- https://www.openstreetmap.org/copyright
-- https://www.openstreetmap.org/about/attribution
+The first version uses the external OpenFreeMap service without an availability guarantee. Map tile providers can impose their own usage terms. Use OpenFreeMap for exports and consider compatible alternatives or self-hosting in the future.
 
-Keine Google-Maps-API, keine Routing-API, kein eigener Tile-Server für die erste Version. OpenStreetMap-Daten sind frei lizenziert, aber konkrete Tile-Dienste können eigene Betriebs- und Nutzungsbedingungen haben. Insbesondere nicht auf die öffentlichen Standard-Rastertiles von OpenStreetMap als unbeschränkten Druck-/Exportdienst ausweichen. OpenFreeMap ist ein externer Dienst; kostenlose Nutzung bedeutet keine garantierte Verfügbarkeit. Bei Bedarf später alternative oder selbst gehostete Quellen ermöglichen.
+## 5. Architecture and data model
 
-## 5. Architektur und Datenmodell
+Store project information independently of the renderer and browser dimensions. Use screen coordinates for transient input and rendering, and geographic coordinates for persistent routes and stops.
 
-Die Projektinformationen sollen unabhängig vom Kartenrenderer und vom aktuellen Browserfenster gespeichert werden. Bildschirmkoordinaten sind temporäre Eingabe- und Renderdaten, keine dauerhaften Routenkoordinaten.
+Proposed modules
 
-Vorgeschlagene Module:
+- `MapView` integrates MapLibre and handles camera, style, and map interactions.
+- `PrintFrame` fits the frame to the paper format and resolves the export area.
+- `RouteEditor` handles pointer input, drawing, and feature editing.
+- `RouteRenderer` draws routes and stops and spaces dots evenly.
+- `StylePanel` contains tabs for paper, map, route, and stop settings.
+- `ProjectStore` manages state, undo and redo, autosave, and JSON.
+- `ExportService` handles high-resolution rendering, attribution, image encoding, and download.
 
-- `MapView`: MapLibre-Integration, Kamera, Kartenstile und Karteninteraktion.
-- `PrintFrame`: Auswahlrahmen, Papierformat und Berechnung des exakten Exportausschnitts.
-- `RouteEditor`: Pointer-Eingaben, Zeichnen, Geometrieverarbeitung und Bearbeitungsoperationen.
-- `RouteRenderer`: Darstellung der Routen und Stopps, gleichmäßige Punktverteilung.
-- `StylePanel`: Kompakte Einstellungen für Format, Kartenstil, Route und Stopps.
-- `ProjectStore`: Zustand, Undo/Redo, Autosave und JSON-Serialisierung.
-- `ExportService`: hochauflösendes Rendering, Attribution, Bildkodierung und Download.
-
-Beispiel für ein versioniertes Datenmodell (konzeptionell):
+Conceptual versioned model
 
 ```ts
-type LngLat = [longitude: number, latitude: number];
-type RoutePattern = 'dots' | 'dashes' | 'solid';
+type LngLat = [longitude: number, latitude: number]
+type RoutePattern = 'dots' | 'dashes' | 'solid'
 
 interface Project {
-  version: 1;
+  version: 1
+  noInfoContainer: boolean
   paper: {
-    preset: 'A3' | 'A4' | 'A5' | 'square' | 'custom';
-    widthMm: number;
-    heightMm: number;
-    dpi: 300 | 600;
-  };
+    preset: 'A3' | 'A4' | 'A5' | 'square' | 'custom'
+    widthMm: number
+    heightMm: number
+    dpi: 300 | 600
+  }
   map: {
-    styleId: string;
-    center: LngLat;
-    // Geografischer Ausschnitt bzw. äquivalenter normierter Kamerazustand.
-    // Muss unabhängig von der Bildschirmgröße rekonstruierbar sein.
-    extent: { west: number; south: number; east: number; north: number };
-  };
+    styleId: string
+    center: LngLat
+    // Zoom on the logical print area, independent of the window dimensions.
+    zoom: number
+  }
   routes: {
-    id: string;
-    coordinates: LngLat[];
-  }[];
+    id: string
+    coordinates: LngLat[]
+  }[]
   stops: {
-    id: string;
-    coordinate: LngLat;
-  }[];
+    id: string
+    coordinate: LngLat
+  }[]
   routeStyle: {
-    color: string;
-    pattern: RoutePattern;
-    size: number;
-    spacing: number;
-    opacity: number;
-  };
+    color: string
+    pattern: RoutePattern
+    size: number
+    spacing: number
+    opacity: number
+  }
   stopStyle: {
-    color: string;
-    size: number;
-    outline: boolean;
-    numbered: boolean;
-  };
+    color: string
+    size: number
+    outline: boolean
+    numbered: boolean
+  }
 }
 ```
 
-Das konkrete Datenmodell kann während der Umsetzung angepasst werden. Eine eindeutige Quelle für die Kamera-/Ausschnittdaten definieren; redundante Werte dürfen sich nicht widersprechen. Bei Sonderfällen wie dem Überschreiten des Antimeridians eine konsistente Koordinatenrepräsentation verwenden.
+Keep a single source of truth for the print camera, and use a consistent representation for antimeridian crossings. Editing zoom is temporary UI state.
 
-### Technischer Schwerpunkt: WYSIWYG-Export
+### Print preview and export
 
-Die Druckvorschau und der Export sollen dieselbe logische Entwurfsfläche mit festem Seitenverhältnis nutzen. Der sichtbare Rahmen kann entweder als eigener Kartenviewport oder als Ausschnitt einer größeren Karte implementiert werden. Bei letzterem die Kamera des Export-Renderers exakt aus dem Rahmen ableiten.
+Use the same logical design area and aspect ratio for the print preview and export. The frame can be a separate map viewport or a crop of a larger map. Derive the export camera from the exact selected area.
 
-Eine separate MapLibre-Instanz mit passender logischer Viewportgröße und erhöhter Pixelratio ist ein möglicher Ansatz. Die MapLibre-Version und deren tatsächliches Verhalten bei hoher Pixelratio, Label-Platzierung und Export vorab testen. Bei Canvas-Overlays sicherstellen, dass sie in derselben Koordinatentransformation und Auflösung gerendert werden.
+Test a separate MapLibre instance at the logical viewport size with a higher pixel ratio. Verify label placement and high-resolution export behavior. Keep the canvas overlays on the same geographic transform and resolution.
 
-## 6. Umsetzung in Arbeitspaketen
+## 6. Implementation phases
 
-### Phase 1 – Projektgrundlage und Export-Prototyp
+### Phase 1 — Setup and export prototype
 
-- [x] React-/TypeScript-/Vite-Projekt initialisieren.
-- [x] MapLibre GL JS mit OpenFreeMap integrieren.
-- [x] Lizenzbedingungen, Attribution, CORS und unterstützte Kartenstile überprüfen.
-- [x] Frühen Machbarkeitstest für echten hochauflösenden PNG-Export durchführen (DIN A4, 300 dpi).
-- [x] Prüfen, dass ein hochauflösender Export denselben Ausschnitt und vergleichbare Beschriftungen wie die Vorschau enthält.
+- [x] Set up React, TypeScript, and Vite.
+- [x] Integrate MapLibre GL JS with OpenFreeMap.
+- [x] Check license terms, attribution, CORS, and map styles.
+- [x] Prototype a genuinely high-resolution A4 PNG at 300 dpi.
+- [x] Compare the geographic area and labels between preview and export.
 
-### Phase 2 – Format und Kartenausschnitt
+### Phase 2 — Print format and map area
 
-- [x] Papierformate, Hoch-/Querformat und benutzerdefinierte Maße implementieren.
-- [x] Auswahlrahmen mit korrekt berechnetem Seitenverhältnis und abgedunkeltem Außenbereich implementieren.
-- [x] Verschieben und Zoomen unter dem Rahmen ermöglichen.
-- [x] Druckabmessungen und Pixelmaße anzeigen.
-- [x] Kamera-/Ausschnittzustand unabhängig von Fenstergröße speichern und wiederherstellen.
-- [x] Kartenstilwechsel implementieren.
+- [x] Implement paper sizes, orientations, and custom dimensions.
+- [x] Fit the frame to the correct aspect ratio and shade the surrounding map.
+- [x] Allow panning and zooming under the frame.
+- [x] Show print dimensions and output pixel dimensions.
+- [x] Save and restore the map area independently of the window size.
+- [x] Support changing the map style.
 
-### Phase 3 – Routen und Stopps
+### Phase 3 — Routes and stops
 
-- [x] Werkzeugmodi und Pointer-Eingaben implementieren.
-- [x] Freihandzeichnung in geografische Koordinaten überführen.
-- [x] Geometrie vereinfachen und behutsam glätten.
-- [x] Gleichmäßige Punktverteilung und Linienrendering implementieren.
-- [x] Getrennte Routenabschnitte unterstützen.
-- [x] Stopps setzen, verschieben, nummerieren und löschen.
-- [x] Undo/Redo und Löschen implementieren.
+- [x] Implement tools and pointer input.
+- [x] Convert freehand input to geographic coordinates.
+- [x] Simplify and gently smooth geometry.
+- [x] Render lines and evenly spaced dots.
+- [x] Store separate route segments.
+- [x] Add, move, number, and delete stops.
+- [x] Implement undo, redo, and clearing the route.
+- [x] Support editing zoom and touch pinch without changing the print area.
 
-### Phase 4 – Gestaltung und Export
+### Phase 4 — Styling and export
 
-- [x] Kompakte Einstellungsleiste für Routen- und Stoppstile implementieren.
-- [x] Live-Vorschau aller Parameter sicherstellen.
-- [x] Export-Renderer für Karte und Overlays vervollständigen.
-- [x] PNG-Download mit exakten Zielpixelmaßen und korrekter Attribution implementieren.
-- [x] DPI-Metadaten, 600-dpi-Option und Fehlerbehandlung ergänzen.
-- [ ] Optional JPEG unterstützen.
+- [x] Add compact styling controls for routes and stops.
+- [x] Preview styling changes immediately.
+- [x] Finish rendering the map and overlays for export.
+- [x] Download PNGs at the exact requested dimensions with default inline attribution.
+- [x] Provide separate credits for layouts using **No info Container**.
+- [x] Add DPI metadata, 600 dpi, and export error handling.
+- [ ] Optionally support JPEG.
 
-### Phase 5 – Speicherung, Qualität und Deployment
+### Phase 5 — Storage, testing, and deployment
 
-- [x] Versioniertes Projekt-JSON und Importvalidierung implementieren.
-- [x] Autosave und Wiederherstellung implementieren.
-- [x] Unit- und Browser-Tests erstellen.
-- [x] Bedienoberfläche auf unnötige Elemente reduzieren und kleinere Fenstergrößen berücksichtigen.
-- [x] README mit Start-, Build- und Deployment-Anleitung erstellen.
-- [x] GitHub-Pages-Deployment konfigurieren.
+- [x] Version and validate project JSON.
+- [x] Implement autosave and restore.
+- [x] Add unit and browser tests.
+- [x] Keep the interface compact and use tabs on small screens.
+- [x] Document development, builds, and deployment in the README.
+- [x] Deploy to GitHub Pages.
 
-## 7. Abnahmekriterien
+## 7. Acceptance criteria
 
-- DIN A4 und A5 lassen sich vor der Ausschnittwahl in Hoch- und Querformat einstellen; der sichtbare Rahmen entspricht den jeweiligen Papierabmessungen.
-- Freihand gezeichnete Routen können beliebig über Straßen, Wasser und Gelände verlaufen.
-- Unterschiedliche Zeichengeschwindigkeiten führen nicht zu unterschiedlich dichten sichtbaren Punkten.
-- Punktgröße, Punktabstand, Farbe und Routenstil lassen sich nachträglich ändern.
-- Stopps lassen sich unabhängig von der Route platzieren und bearbeiten.
-- Format-, Stil-, Zoom- und Fenstergrößenänderungen löschen oder verzerren die geografische Route nicht.
-- Ein PNG-Export in DIN A4 quer bei 300 dpi besitzt exakt 3508 × 2480 Pixel und entspricht dem Auswahlrahmen einschließlich Route, Stopps und Attribution.
-- Das Exportbild enthält keine Editor-Bedienelemente.
-- Der Export in höherer Auflösung zeigt denselben geografischen Ausschnitt.
-- JSON-Export und anschließender Import stellen das Projekt vollständig wieder her.
-- Nach einem Neuladen der Seite kann das zuletzt lokal gespeicherte Projekt wiederhergestellt werden.
-- Die App funktioniert als statische Website ohne eigenes Backend, Login oder kostenpflichtigen API-Key.
+- A4 and A5 are available in portrait and landscape before positioning the map. The frame matches the paper dimensions.
+- Freehand routes can cross roads, water, and terrain.
+- Route dot density stays even across drawing speeds.
+- Dot size, spacing, color, and route pattern are editable later.
+- Stops can be placed and edited independently of the route.
+- Format, style, zoom, and window changes preserve the geographic route.
+- Editing zoom supports accurate placement without changing the print area.
+- An A4 landscape PNG at 300 dpi is exactly 3508 × 2480 pixels and matches the print area, route, stops, and default attribution.
+- Exported maps contain only map content and overlays.
+- Higher resolutions cover the same geographic area.
+- Importing a saved JSON file restores the project.
+- A reload restores the locally saved project.
+- The app works as a static website without a backend, login, or paid API key.
 
-## 8. Bewusst nicht im Umfang der ersten Version
+## 8. Outside the first release
 
-- Navigation, Routenberechnung und automatische Straßenanpassung.
-- GPS-Tracking, GPX-Import und Reiseverwaltung.
-- Benutzerkonten, Datenbank und Cloud-Synchronisation.
-- Satellitenbilder oder 3D-Gelände als Pflichtfunktion.
-- Fotoverwaltung und Fotobuch-Layout.
-- Eigener Kartenserver oder Offline-Karten.
+- Navigation, routing, and automatic road alignment.
+- GPS tracking, GPX import, and travel management.
+- Accounts, database, and cloud synchronization.
+- Mandatory satellite imagery or 3D terrain.
+- Photo management and photo book layout.
+- Self-hosted or offline maps.
 
-## 9. Hinweise für Codex
+## 9. Implementation notes
 
-- Vor der Implementierung vorhandenes Repository und Abhängigkeiten prüfen.
-- Diesen Plan als schlanke Aufgabenliste verwenden. Arbeitspakete um konkrete technische Teilschritte ergänzen, falls nötig, aber keine umfangreiche zusätzliche Spezifikationsstruktur erzeugen.
-- Den hochauflösenden WYSIWYG-Export früh validieren, da er das größte technische Risiko darstellt.
-- Aufgaben schrittweise implementieren, testen und in diesem Plan abhaken. Die Liste nicht als Ersatz für die Implementierung behandeln.
-- Bei Arbeitsbeginn kurz das konkrete Vorgehen mitteilen und während längerer Arbeiten nach abgeschlossenen Arbeitspaketen über relevante Fortschritte und Probleme informieren.
-- UI-Texte auf notwendige Bezeichnungen beschränken; keine redundanten Überschriften oder erklärenden Textblöcke.
-- Sinnvolle technische Entscheidungen eigenständig treffen; keine zusätzlichen Produktfunktionen ohne erkennbaren Bedarf einführen. Abweichungen vom Plan und Einschränkungen dokumentieren.
-- Zum Abschluss Build und Tests ausführen und verbleibende Einschränkungen transparent nennen.
+- Inspect the repository and dependencies first.
+- Maintain this focused task list and add concrete technical steps where needed.
+- Validate the high-resolution print export early.
+- Implement and test in stages and mark completed tasks here.
+- Share the planned approach at the start and report progress and issues after major stages.
+- Keep the interface copy focused on necessary labels and actions.
+- Make routine technical choices as needed and document material departures or limits.
+- Run the build and tests before completion and report remaining limits.
+- Use English throughout the repository and app.
 
-## 10. Umsetzung und Prüfung
+## 10. Verification
 
-- Die Druckvorschau und der Export nutzen dieselbe logische Kartenfläche. Die Vorschau zeigt außerhalb des Druckrahmens eine abgedunkelte Umgebungskarte.
-- Kartendaten, Stile und Attribution wurden anhand der öffentlichen [OpenFreeMap-Nutzungsbedingungen](https://openfreemap.org/tos/), der [OpenFreeMap-Stillizenzen](https://github.com/hyperknot/openfreemap-styles) und der [OpenStreetMap-Attributionsrichtlinien](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) geprüft.
-- Der Browser-Test mit OpenFreeMap bestätigt A4 quer bei 300 dpi mit 3508 × 2480 Pixeln. Der Test mit lokalen Kartenfixtures vergleicht Karte und Overlays bei A5 quer in 300 und 600 dpi.
-- Das Laufzeitlimit des Software-WebGL-Renderers im Testbrowser greift bei A4 quer in 600 dpi. Der Editor meldet die verfügbare Grafikgrenze. JPEG und Topografie bleiben optionale Erweiterungen.
+- The print preview and PNG use the same logical map area. The area outside the print frame shows a shaded continuation of the map.
+- The OpenFreeMap browser test confirms an A4 landscape PNG at 300 dpi with 3508 × 2480 pixels. Local fixtures compare the map and overlays at A5 landscape at 300 and 600 dpi.
+- The software WebGL renderer used for testing reaches its buffer limit at A4 landscape at 600 dpi. The editor reports available graphics limits. JPEG and a topographic view are optional future additions.
+- The mobile browser test checks settings navigation at 320 pixels and verifies that pinching and zoom buttons leave the saved print camera intact.
+- A separate browser test verifies the export option and the downloadable credits for layouts. [OpenFreeMap terms](https://openfreemap.org/tos/) · [OpenFreeMap style licenses](https://github.com/hyperknot/openfreemap-styles) · [OpenStreetMap attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) · [OpenMapTiles attribution](https://openmaptiles.org/docs/terminology/attribution/)

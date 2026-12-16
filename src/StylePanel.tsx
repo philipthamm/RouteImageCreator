@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Map as MapIcon, MapPin, Route, Sheet, Trash2 } from 'lucide-react'
 import { maxMm, minMm, pixels, presets, styles, type Paper, type Project } from './project'
 
@@ -6,6 +6,8 @@ interface Props {
   project: Project
   selected: string | null
   onPaper: (paper: Paper) => void
+  onNoInfoContainer: (enabled: boolean) => void
+  onDownloadCredits: () => void
   onMapStyle: (style: Project['map']['styleId']) => void
   onRouteStyle: (style: Project['routeStyle']) => void
   onStopStyle: (style: Project['stopStyle']) => void
@@ -14,21 +16,30 @@ interface Props {
 }
 
 const routeColors = [
-  { title: 'Ziegelrot', value: '#b93927' },
+  { title: 'Brick red', value: '#b93927' },
   { title: 'Petrol', value: '#167767' },
-  { title: 'Nachtblau', value: '#283e68' },
-  { title: 'Ocker', value: '#b06d1a' },
-  { title: 'Schwarz', value: '#292c2b' },
+  { title: 'Midnight blue', value: '#283e68' },
+  { title: 'Ochre', value: '#b06d1a' },
+  { title: 'Black', value: '#292c2b' },
 ]
 
-const decimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
-const integer = new Intl.NumberFormat('de-DE')
-const papers = { A5: 'DIN A5', A4: 'DIN A4', A3: 'DIN A3', square: 'Quadratisch', custom: 'Benutzerdefiniert' } as const
-const patterns = { dots: 'Punkte', dashes: 'Striche', solid: 'Linie' } as const
+const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const integer = new Intl.NumberFormat('en-US')
+const papers = { A5: 'A5', A4: 'A4', A3: 'A3', square: 'Square', custom: 'Custom' } as const
+const patterns = { dots: 'Dots', dashes: 'Dashes', solid: 'Solid' } as const
 
-function Group({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
-  return <section className="settings-group">
-    <h2>{icon}{title}</h2>
+const tabs = [
+  { id: 'paper', title: 'Paper', icon: Sheet },
+  { id: 'map', title: 'Map', icon: MapIcon },
+  { id: 'route', title: 'Route', icon: Route },
+  { id: 'stops', title: 'Stops', icon: MapPin },
+] as const
+
+type Tab = (typeof tabs)[number]['id']
+
+function Panel({ tab, active, prefix, children }: { tab: Tab; active: Tab; prefix: string; children: ReactNode }) {
+  return <section className="settings-group" role="tabpanel" id={`${prefix}-panel-${tab}`}
+    aria-labelledby={`${prefix}-tab-${tab}`} hidden={active !== tab} tabIndex={0}>
     {children}
   </section>
 }
@@ -84,7 +95,15 @@ function Dimension({ label, value, onChange }: { label: string; value: number; o
   </label>
 }
 
-export function StylePanel({ project, selected, onPaper, onMapStyle, onRouteStyle, onStopStyle, onClearRoute, onDeleteStop }: Props) {
+export function StylePanel({
+  project, selected, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle,
+  onRouteStyle, onStopStyle, onClearRoute, onDeleteStop,
+}: Props) {
+  const [active, setActive] = useState<Tab>('paper')
+  const prefix = useId()
+  const content = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { content.current?.scrollTo(0, 0) }, [active])
+  const panel = { active, prefix }
   const { paper, map, routeStyle, stopStyle } = project
   const resolution = pixels(paper)
   const landscape = paper.widthMm >= paper.heightMm
@@ -99,74 +118,103 @@ export function StylePanel({ project, selected, onPaper, onMapStyle, onRouteStyl
     onPaper({ ...paper, preset, widthMm: landscape ? long : short, heightMm: landscape ? short : long })
   }
 
-  return <aside className="settings" aria-label="Einstellungen">
-    <Group title="Druckformat" icon={<Sheet size={17} />}>
-      <label className="select-field">
-        <span className="sr-only">Papierformat</span>
-        <select value={paper.preset} onChange={(event) => setPreset(event.currentTarget.value as Paper['preset'])}>
-          {Object.entries(papers).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select>
-      </label>
-      {paper.preset === 'custom' && <div className="dimensions">
-        <Dimension label="Breite" value={paper.widthMm} onChange={(widthMm) => onPaper({ ...paper, widthMm })} />
-        <Dimension label="Höhe" value={paper.heightMm} onChange={(heightMm) => onPaper({ ...paper, heightMm })} />
-      </div>}
-      {paper.widthMm !== paper.heightMm && <Choices legend="Ausrichtung" choices={[['landscape', 'Querformat'], ['portrait', 'Hochformat']]}
-        value={landscape ? 'landscape' : 'portrait'} onChange={(value) => {
-          if ((value === 'landscape') !== landscape) onPaper({ ...paper, widthMm: paper.heightMm, heightMm: paper.widthMm })
-        }} />}
-      <Choices legend="Druckauflösung" choices={[[300, '300 dpi'], [600, '600 dpi']]} value={paper.dpi} onChange={(dpi) => onPaper({ ...paper, dpi })} />
-      <div className="paper-summary">
-        <span>{decimal.format(paper.widthMm)} × {decimal.format(paper.heightMm)} mm</span>
-        <output data-testid="pixel-size" aria-label="Pixelauflösung">{integer.format(resolution.width)} × {integer.format(resolution.height)} px</output>
-      </div>
-    </Group>
+  function moveTab(event: KeyboardEvent<HTMLDivElement>) {
+    const index = tabs.findIndex((tab) => tab.id === active)
+    const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+    let next: number
+    if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = tabs.length - 1
+    else if (direction) next = (index + direction + tabs.length) % tabs.length
+    else return
+    event.preventDefault()
+    setActive(tabs[next].id)
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+  }
 
-    <Group title="Kartenstil" icon={<MapIcon size={17} />}>
-      <Choices legend="Kartenstil" choices={Object.entries(styles) as [keyof typeof styles, string][]} value={map.styleId} onChange={onMapStyle} />
-    </Group>
-
-    <Group title="Route" icon={<Route size={17} />}>
-      <Choices legend="Linienart" choices={Object.entries(patterns) as [keyof typeof patterns, string][]}
-        value={routeStyle.pattern} onChange={(pattern) => onRouteStyle({ ...routeStyle, pattern })} />
-      <div className="color-row">
-        <span>Farbe</span>
-        <div className="swatches">
-          {routeColors.map(({ title, value }) => <button type="button" key={value} aria-label={title} aria-pressed={routeStyle.color === value}
-            title={title} style={{ backgroundColor: value }} onClick={() => onRouteStyle({ ...routeStyle, color: value })} />)}
+  return <aside className="settings" aria-label="Settings">
+    <div className="settings-tabs" role="tablist" aria-label="Settings" onKeyDown={moveTab}>
+      {tabs.map(({ id, title, icon: Icon }) => <button key={id} type="button" role="tab"
+        id={`${prefix}-tab-${id}`} aria-controls={`${prefix}-panel-${id}`}
+        aria-selected={active === id} tabIndex={active === id ? 0 : -1} onClick={() => setActive(id)}>
+        <Icon size={16} aria-hidden="true" /><span>{title}</span>
+      </button>)}
+    </div>
+    <div className="settings-content" ref={content}>
+      <Panel tab="paper" {...panel}>
+        <label className="select-field">
+          <span className="sr-only">Paper size</span>
+          <select value={paper.preset} onChange={(event) => setPreset(event.currentTarget.value as Paper['preset'])}>
+            {Object.entries(papers).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          </select>
+        </label>
+        {paper.preset === 'custom' && <div className="dimensions">
+          <Dimension label="Width" value={paper.widthMm} onChange={(widthMm) => onPaper({ ...paper, widthMm })} />
+          <Dimension label="Height" value={paper.heightMm} onChange={(heightMm) => onPaper({ ...paper, heightMm })} />
+        </div>}
+        {paper.widthMm !== paper.heightMm && <Choices legend="Orientation" choices={[['landscape', 'Landscape'], ['portrait', 'Portrait']]}
+          value={landscape ? 'landscape' : 'portrait'} onChange={(value) => {
+            if ((value === 'landscape') !== landscape) onPaper({ ...paper, widthMm: paper.heightMm, heightMm: paper.widthMm })
+          }} />}
+        <Choices legend="Resolution" choices={[[300, '300 dpi'], [600, '600 dpi']]} value={paper.dpi} onChange={(dpi) => onPaper({ ...paper, dpi })} />
+        <div className="paper-summary">
+          <span>{decimal.format(paper.widthMm)} × {decimal.format(paper.heightMm)} mm</span>
+          <output data-testid="pixel-size" aria-label="Pixel dimensions">{integer.format(resolution.width)} × {integer.format(resolution.height)} px</output>
         </div>
-        <label className="color-picker" style={{ backgroundColor: routeStyle.color }}>
-          <span className="sr-only">Routenfarbe</span>
-          <input type="color" value={routeStyle.color} onChange={(event) => onRouteStyle({ ...routeStyle, color: event.currentTarget.value })} />
-        </label>
-      </div>
-      <Range label={routeStyle.pattern === 'dots' ? 'Punktgröße' : 'Linienbreite'} value={routeStyle.size} min={2} max={24}
-        onChange={(size) => onRouteStyle({ ...routeStyle, size })} />
-      {routeStyle.pattern !== 'solid' && <Range label="Abstand" value={routeStyle.spacing} min={2} max={50}
-        onChange={(spacing) => onRouteStyle({ ...routeStyle, spacing })} />}
-      <Range label="Deckkraft" value={Math.round(routeStyle.opacity * 100)} min={10} max={100} suffix=" %"
-        onChange={(opacity) => onRouteStyle({ ...routeStyle, opacity: opacity / 100 })} />
-      {project.routes.length > 0 && <button className="subtle-button" type="button" onClick={onClearRoute}><Trash2 size={15} /> Route löschen</button>}
-    </Group>
+        <div className="export-options">
+          <label className="checkbox-field">
+            <input type="checkbox" checked={project.noInfoContainer} onChange={(event) => onNoInfoContainer(event.currentTarget.checked)} />
+            No info Container
+          </label>
+          <button className="credits-button" type="button" onClick={onDownloadCredits}>Download map credits</button>
+        </div>
+      </Panel>
 
-    <Group title="Stopps" icon={<MapPin size={17} />}>
-      <div className="color-row">
-        <span>Farbe</span>
-        <label className="color-picker" style={{ backgroundColor: stopStyle.color }}>
-          <span className="sr-only">Stoppfarbe</span>
-          <input type="color" value={stopStyle.color} onChange={(event) => onStopStyle({ ...stopStyle, color: event.currentTarget.value })} />
+      <Panel tab="map" {...panel}>
+        <Choices legend="Map style" choices={Object.entries(styles) as [keyof typeof styles, string][]} value={map.styleId} onChange={onMapStyle} />
+      </Panel>
+
+      <Panel tab="route" {...panel}>
+        <Choices legend="Route pattern" choices={Object.entries(patterns) as [keyof typeof patterns, string][]}
+          value={routeStyle.pattern} onChange={(pattern) => onRouteStyle({ ...routeStyle, pattern })} />
+        <div className="color-row">
+          <span>Color</span>
+          <div className="swatches">
+            {routeColors.map(({ title, value }) => <button type="button" key={value} aria-label={title} aria-pressed={routeStyle.color === value}
+              title={title} style={{ backgroundColor: value }} onClick={() => onRouteStyle({ ...routeStyle, color: value })} />)}
+          </div>
+          <label className="color-picker" style={{ backgroundColor: routeStyle.color }}>
+            <span className="sr-only">Route color</span>
+            <input type="color" value={routeStyle.color} onChange={(event) => onRouteStyle({ ...routeStyle, color: event.currentTarget.value })} />
+          </label>
+        </div>
+        <Range label={routeStyle.pattern === 'dots' ? 'Dot size' : 'Line width'} value={routeStyle.size} min={2} max={24}
+          onChange={(size) => onRouteStyle({ ...routeStyle, size })} />
+        {routeStyle.pattern !== 'solid' && <Range label="Spacing" value={routeStyle.spacing} min={2} max={50}
+          onChange={(spacing) => onRouteStyle({ ...routeStyle, spacing })} />}
+        <Range label="Opacity" value={Math.round(routeStyle.opacity * 100)} min={10} max={100} suffix=" %"
+          onChange={(opacity) => onRouteStyle({ ...routeStyle, opacity: opacity / 100 })} />
+        {project.routes.length > 0 && <button className="subtle-button" type="button" onClick={onClearRoute}><Trash2 size={15} /> Delete route</button>}
+      </Panel>
+
+      <Panel tab="stops" {...panel}>
+        <div className="color-row">
+          <span>Color</span>
+          <label className="color-picker" style={{ backgroundColor: stopStyle.color }}>
+            <span className="sr-only">Stop color</span>
+            <input type="color" value={stopStyle.color} onChange={(event) => onStopStyle({ ...stopStyle, color: event.currentTarget.value })} />
+          </label>
+        </div>
+        <Range label="Marker size" value={stopStyle.size} min={12} max={48} onChange={(size) => onStopStyle({ ...stopStyle, size })} />
+        <label className="checkbox-field">
+          <input type="checkbox" checked={stopStyle.outline} onChange={(event) => onStopStyle({ ...stopStyle, outline: event.currentTarget.checked })} />
+          Contrasting outline
         </label>
-      </div>
-      <Range label="Markergröße" value={stopStyle.size} min={12} max={48} onChange={(size) => onStopStyle({ ...stopStyle, size })} />
-      <label className="checkbox-field">
-        <input type="checkbox" checked={stopStyle.outline} onChange={(event) => onStopStyle({ ...stopStyle, outline: event.currentTarget.checked })} />
-        Kontrastierender Rand
-      </label>
-      <label className="checkbox-field">
-        <input type="checkbox" checked={stopStyle.numbered} onChange={(event) => onStopStyle({ ...stopStyle, numbered: event.currentTarget.checked })} />
-        Nummerierung
-      </label>
-      {selectedStop >= 0 && <button className="subtle-button" type="button" onClick={onDeleteStop}><Trash2 size={15} /> Stopp {selectedStop + 1} löschen</button>}
-    </Group>
+        <label className="checkbox-field">
+          <input type="checkbox" checked={stopStyle.numbered} onChange={(event) => onStopStyle({ ...stopStyle, numbered: event.currentTarget.checked })} />
+          Numbering
+        </label>
+        {selectedStop >= 0 && <button className="subtle-button" type="button" onClick={onDeleteStop}><Trash2 size={15} /> Delete stop {selectedStop + 1}</button>}
+      </Panel>
+    </div>
   </aside>
 }
