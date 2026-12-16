@@ -1,0 +1,169 @@
+import { useLayoutEffect, useRef, type PointerEvent } from 'react'
+import type { Map } from 'maplibre-gl'
+import { drawAttribution } from './attribution'
+import { distance, simplify, smooth, type Point } from './geometry'
+import type { Size } from './printFrame'
+import { maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude, type Coordinate, type Project, type Tool } from './project'
+import { drawOverlay, stopPositions } from './routeRenderer'
+
+export interface EditCallbacks {
+  onRoute: (coordinates: Coordinate[]) => void
+  onStop: (coordinate: Coordinate) => void
+  onMoveStop: (id: string, coordinate: Coordinate) => void
+  onSelect: (id: string | null) => void
+}
+
+interface Props extends EditCallbacks {
+  map: Map | null
+  size: Size
+  scale: number
+  project: Project
+  selected: string | null
+  tool: Tool
+  ready: boolean
+}
+
+type Gesture =
+  | { kind: 'draw'; pointer: number; points: Point[] }
+  | { kind: 'stop'; pointer: number; start: Point; id: string | null; moved: boolean; coordinate?: Coordinate }
+
+function coordinateAt(map: Map, point: Point, anchor?: number): Coordinate {
+  const { lng, lat } = map.unproject([point.x, point.y])
+  return [anchor === undefined ? wrapLongitude(lng) : nearestLongitude(lng, anchor), Math.max(-maxLatitude, Math.min(maxLatitude, lat))]
+}
+
+export function RouteEditor(props: Props) {
+  const { map, size, scale, project, selected, tool, ready } = props
+  const element = useRef<HTMLCanvasElement>(null)
+  const gesture = useRef<Gesture | null>(null)
+  const render = useRef<() => void>(() => {})
+  const ratio = Math.min(3, Math.max(0.5, (window.devicePixelRatio || 1) * scale))
+  const width = Math.max(1, Math.round(size.width * ratio))
+  const height = Math.max(1, Math.round(size.height * ratio))
+
+  useLayoutEffect(() => {
+    const canvas = element.current
+    const context = canvas?.getContext('2d')
+    if (!map || !context) return
+    const draw = () => {
+      context.setTransform(width / size.width, 0, 0, height / size.height, 0, 0)
+      context.clearRect(0, 0, size.width, size.height)
+      const active = gesture.current
+      const draft = active?.kind === 'draw' ? toCoordinates(map, active.points) : undefined
+      const dragging = active?.kind === 'stop' && active.id && active.coordinate
+        ? { id: active.id, coordinate: active.coordinate }
+        : undefined
+      drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' ? selected : null })
+      drawAttribution(context, size)
+    }
+    let frame = 0
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw() })
+    }
+    render.current = schedule
+    map.on('move', schedule)
+    map.on('resize', schedule)
+    draw()
+    return () => {
+      cancelAnimationFrame(frame)
+      map.off('move', schedule)
+      map.off('resize', schedule)
+      render.current = () => {}
+    }
+  }, [map, size, width, height, project, selected, tool])
+
+  useLayoutEffect(() => {
+    gesture.current = null
+    render.current()
+  }, [map, size, tool, ready])
+
+  function pointAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
+    const rect = element.current!.getBoundingClientRect()
+    return {
+      x: Math.max(0, Math.min(size.width, (event.clientX - rect.left) * size.width / rect.width)),
+      y: Math.max(0, Math.min(size.height, (event.clientY - rect.top) * size.height / rect.height)),
+    }
+  }
+
+  function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (!map || !ready || tool === 'pan' || !event.isPrimary || event.button !== 0 || gesture.current) return
+    const point = pointAt(event)
+    if (tool === 'draw') {
+      gesture.current = { kind: 'draw', pointer: event.pointerId, points: [point] }
+    } else {
+      const radius = Math.max(12 / scale, project.stopStyle.size / 2 + 5)
+      const hit = project.stops.findLast((stop) =>
+        stopPositions(map, stop.coordinate, size, radius).some((position) => distance(position, point) <= radius),
+      )
+      props.onSelect(hit?.id ?? null)
+      gesture.current = { kind: 'stop', pointer: event.pointerId, start: point, id: hit?.id ?? null, moved: false }
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  }
+
+  function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    const active = gesture.current
+    if (!map || !active || active.pointer !== event.pointerId) return
+    if (active.kind === 'draw') {
+      const samples = event.nativeEvent.getCoalescedEvents?.()
+      for (const sample of samples?.length ? samples : [event]) {
+        const point = pointAt(sample)
+        if (active.points.length >= 5_000) break
+        if (distance(active.points[active.points.length - 1], point) >= 1.8) active.points.push(point)
+      }
+    } else {
+      const point = pointAt(event)
+      active.moved ||= distance(active.start, point) * scale > 3
+      if (active.moved && active.id) active.coordinate = coordinateAt(map, point)
+    }
+    render.current()
+  }
+
+  function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    const active = gesture.current
+    if (!map || !active || active.pointer !== event.pointerId) return
+    gesture.current = null
+    const point = pointAt(event)
+    if (active.kind === 'draw') {
+      if (distance(active.points[active.points.length - 1], point) >= 0.6) active.points.push(point)
+      if (active.points.length > 1) {
+        const cleaned = simplify(active.points)
+        const smoothed = smooth(cleaned)
+        const result = toCoordinates(map, smoothed.length <= maxRoutePoints ? smoothed : cleaned)
+        props.onRoute(result)
+      }
+    } else if (active.id && active.moved) {
+      props.onMoveStop(active.id, coordinateAt(map, point))
+    } else if (!active.id && !active.moved) {
+      props.onStop(coordinateAt(map, point))
+    }
+    render.current()
+  }
+
+  function pointerCancel(event: PointerEvent<HTMLCanvasElement>) {
+    if (gesture.current?.pointer !== event.pointerId) return
+    gesture.current = null
+    render.current()
+  }
+
+  return <canvas
+    ref={element}
+    className={`route-overlay tool-${tool}`}
+    aria-hidden="true"
+    data-testid="route-overlay"
+    width={width}
+    height={height}
+    onPointerDown={pointerDown}
+    onPointerMove={pointerMove}
+    onPointerUp={pointerUp}
+    onPointerCancel={pointerCancel}
+    onLostPointerCapture={pointerCancel}
+  />
+}
+
+function toCoordinates(map: Map, points: Point[]) {
+  const coordinates: Coordinate[] = []
+  for (const point of points) coordinates.push(coordinateAt(map, point, coordinates.at(-1)?.[0]))
+  return coordinates
+}

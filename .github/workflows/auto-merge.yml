@@ -1,0 +1,49 @@
+name: Automerge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    name: Merge tested pull request
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.repository.id == github.event.repository.id
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash the tested pull request and dispatch main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pull=$(gh pr list --head="$HEAD_BRANCH" --base main --state all --limit 100 \
+            --json number,headRefOid,isDraft,isCrossRepository,state |
+            jq -r --arg sha "$TESTED_SHA" '
+              map(select(.headRefOid == $sha and .isDraft == false and .isCrossRepository == false and .state != "CLOSED")) |
+              (map(select(.state == "OPEN")) + .) | first | .number // empty
+            ')
+          [[ -n "$pull" ]] || exit 0
+          data=$(gh pr view "$pull" --json state,headRefOid,isDraft,isCrossRepository,mergeCommit)
+          jq -e --arg sha "$TESTED_SHA" '.headRefOid == $sha and (.isDraft or .isCrossRepository | not)' <<< "$data" > /dev/null || exit 0
+          if [[ "$(jq -r '.state' <<< "$data")" == OPEN ]]; then
+            gh pr merge "$pull" --squash --match-head-commit "$TESTED_SHA"
+            data=$(gh pr view "$pull" --json state,mergeCommit)
+          fi
+          merged=$(jq -er 'select(.state == "MERGED").mergeCommit.oid' <<< "$data")
+          main=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          [[ "$merged" == "$main" ]] || exit 0
+          # Push events caused by GITHUB_TOKEN do not start a second workflow.
+          gh workflow run ci.yml --ref main
