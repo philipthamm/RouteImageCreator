@@ -18,9 +18,23 @@ export const strictExportTiles: MapOptions['transformRequest'] = (url, type) => 
     : url,
 })
 
+export function mapStyleTransform(showLabels: boolean): MapOptions['transformStyle'] {
+  if (showLabels) return undefined
+  return (_previous, style) => ({
+    ...style,
+    layers: style.layers
+      // Road labels use shield icons as backgrounds, so hide the entire label layer.
+      .filter((layer) => !(layer.type === 'symbol' && layer['source-layer'] === 'transportation_name'))
+      .map((layer) => layer.type === 'symbol' && layer.layout?.['text-field'] !== undefined
+        ? { ...layer, layout: { ...layer.layout, 'text-field': '' } }
+        : layer),
+  })
+}
+
 export function createMap(container: HTMLElement, map: Project['map'], options: Partial<MapOptions> = {}) {
   return new Map({
     container, style: styleUrl(map.styleId), center: map.center, zoom: map.zoom,
+    transformStyle: mapStyleTransform(map.showLabels),
     attributionControl: false, bearing: 0, pitch: 0, maxPitch: 0,
     fadeDuration: 0, refreshExpiredTiles: false, trackResize: false,
     minZoom, maxZoom, interactive: false,

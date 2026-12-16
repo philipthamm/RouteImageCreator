@@ -3,7 +3,7 @@ import type { Map } from 'maplibre-gl'
 import { Lock, Plus, Minus, RefreshCw, RotateCcw } from 'lucide-react'
 import type { Point } from './geometry'
 import { fullView, inspectionCamera, inspectionLimit, maxInspectionZoom, navigateInspection, type Inspection } from './inspection'
-import { createMap } from './mapRenderer'
+import { createMap, mapStyleTransform } from './mapRenderer'
 import { designSize, fitFrame, type Frame } from './printFrame'
 import { maxZoom, styleUrl, wrapLongitude, type Camera, type Project, type Tool } from './project'
 import { RouteEditor, type EditCallbacks } from './RouteEditor'
@@ -47,7 +47,7 @@ export function MapView(props: Props) {
   const [revision, retry] = useState(0)
   const latest = useRef(props)
   const applying = useRef(false)
-  const style = useRef(project.map.styleId)
+  const style = useRef(project.map)
   const error = useRef(false)
   latest.current = props
 
@@ -100,7 +100,7 @@ export function MapView(props: Props) {
     }
     preview.touchZoomRotate.disableRotation()
     preview.keyboard.disableRotation()
-    style.current = current.map.styleId
+    style.current = current.map
 
     function syncPrint() {
       if (applying.current || latest.current.tool !== 'pan') return
@@ -144,12 +144,12 @@ export function MapView(props: Props) {
 
   useLayoutEffect(() => {
     if (!map) return
-    if (project.map.styleId !== style.current) {
-      style.current = project.map.styleId
+    if (project.map.styleId !== style.current.styleId || project.map.showLabels !== style.current.showLabels) {
+      style.current = project.map
       error.current = false
       setStatus('loading')
       latest.current.onReady(false)
-      map.setStyle(styleUrl(style.current), { diff: false })
+      map.setStyle(styleUrl(project.map.styleId), { diff: false, transformStyle: mapStyleTransform(project.map.showLabels) })
     }
     if (!sameCamera(project.map, printCamera.current)) {
       printCamera.current = { center: project.map.center, zoom: project.map.zoom }

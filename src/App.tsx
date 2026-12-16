@@ -190,6 +190,7 @@ export function App() {
         onDownloadCredits={() => download(new Blob([mapCredits], { type: 'text/plain' }), 'map-credits.txt')}
         onPaper={(paper) => dispatch({ type: 'update', update: (current) => ({ ...current, paper }) })}
         onMapStyle={(styleId) => dispatch({ type: 'update', update: (current) => ({ ...current, map: { ...current.map, styleId } }) })}
+        onMapLabels={(showLabels) => dispatch({ type: 'update', update: (current) => ({ ...current, map: { ...current.map, showLabels } }) })}
         onRouteStyle={(routeStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, routeStyle }) })}
         onToggleEraser={() => { setSelected(null); setTool(tool === 'erase' ? 'draw' : 'erase') }}
         onStopStyle={(stopStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, stopStyle }) })}

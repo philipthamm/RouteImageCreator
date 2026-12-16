@@ -10,6 +10,7 @@ interface Props {
   onNoInfoContainer: (enabled: boolean) => void
   onDownloadCredits: () => void
   onMapStyle: (style: Project['map']['styleId']) => void
+  onMapLabels: (showLabels: boolean) => void
   onRouteStyle: (style: Project['routeStyle']) => void
   onToggleEraser: () => void
   onStopStyle: (style: Project['stopStyle']) => void
@@ -98,7 +99,7 @@ function Dimension({ label, value, onChange }: { label: string; value: number; o
 }
 
 export function StylePanel({
-  project, selected, erasing, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle,
+  project, selected, erasing, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
   onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onDeleteStop,
 }: Props) {
   const [active, setActive] = useState<Tab>('paper')
@@ -173,6 +174,10 @@ export function StylePanel({
 
       <Panel tab="map" {...panel}>
         <Choices legend="Map style" choices={Object.entries(styles) as [keyof typeof styles, string][]} value={map.styleId} onChange={onMapStyle} />
+        <label className="checkbox-field">
+          <input type="checkbox" checked={map.showLabels} onChange={(event) => onMapLabels(event.currentTarget.checked)} />
+          Show map labels
+        </label>
       </Panel>
 
       <Panel tab="route" {...panel}>
