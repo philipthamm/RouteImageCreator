@@ -79,6 +79,16 @@ test('edits geographic routes and stops, changes the frame, and restores a JSON 
   const portrait = (await page.getByTestId('print-frame').boundingBox())!
   expect(portrait.width / portrait.height).toBeCloseTo(148 / 210, 2)
   await page.getByRole('button', { name: 'Draw route' }).click()
+  const camera = (await saved(page)).map
+  await page.keyboard.down('Shift')
+  await stroke(page, [[0.35, 0.4], [0.5, 0.45]])
+  await page.keyboard.up('Shift')
+  const shifted = (await page.getByTestId('print-frame').boundingBox())!
+  expect(shifted.x - portrait.x).toBeCloseTo(portrait.width * 0.15, 0)
+  expect((await saved(page)).map).toEqual(camera)
+  expect((await saved(page)).routes).toHaveLength(0)
+  await page.getByRole('button', { name: 'Reset editing view' }).click()
+  expect(await page.getByTestId('print-frame').boundingBox()).toEqual(portrait)
   await stroke(page, [[0.21, 0.28], [0.45, 0.34], [0.37, 0.51]])
   await stroke(page, [[0.63, 0.64], [0.78, 0.72]])
   await expect.poll(async () => (await saved(page)).routes.length).toBe(2)
@@ -245,7 +255,7 @@ test('exports without the info container and provides separate map credits', asy
 test.describe('mobile editing', () => {
   test.use({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true })
 
-  test('fits settings in tabs and locks the exported frame during mobile editing', async ({ page }) => {
+  test('pans and zooms the mobile map while preserving the exported frame and settings tabs', async ({ page }) => {
     await open(page)
     const frame = page.getByTestId('print-frame')
     const tabs = page.getByRole('tablist', { name: 'Settings' })
@@ -300,16 +310,22 @@ test.describe('mobile editing', () => {
     expect(outside[1]).toBe(outside[2])
     expect(colorAt(0.82, 0.4)).toEqual([240, 243, 231])
 
-    const beforeDrag = await workspace.screenshot()
     await moveFingers([0.4, 0.6], [0.5, 0.7], 0.45)
-    expect(Buffer.compare(beforeDrag, await workspace.screenshot())).toBe(0)
-    await moveFingers([0.4, 0.6], [0.25, 0.75], 0.48)
+    const shifted = (await frame.boundingBox())!
+    expect(shifted.x - expanded.x).toBeCloseTo(bounds.width * 0.1, 0)
+    expect(shifted.y).toBeCloseTo(expanded.y)
+    expect(shifted.width).toBeCloseTo(expanded.width, 0)
+    expect((await saved(page)).routes).toHaveLength(0)
+
+    await moveFingers([0.4, 0.6], [0.27, 0.77], 0.48)
     await expect.poll(async () => Number(await frame.getAttribute('data-editing-zoom'))).toBeGreaterThan(3)
     const cropped = (await frame.boundingBox())!
     expect(cropped.x).toBeLessThan(bounds.x)
     expect(cropped.y).toBeLessThan(bounds.y)
     expect(cropped.x + cropped.width).toBeGreaterThan(bounds.x + bounds.width)
     expect(cropped.y + cropped.height).toBeGreaterThan(bounds.y + bounds.height)
+    const centeredPinchX = bounds.x + bounds.width * 0.5
+    expect(cropped.x - (centeredPinchX + (shifted.x - centeredPinchX) * 2.5)).toBeCloseTo(bounds.width * 0.02, 0)
     const editingPng = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
     expect([editingPng.width, editingPng.height]).toEqual([originalPng.width, originalPng.height])
     expect(Buffer.compare(editingPng.data, originalPng.data)).toBe(0)
@@ -324,6 +340,11 @@ test.describe('mobile editing', () => {
     await expect.poll(async () => (await saved(page)).routes.length).toBe(1)
     await page.getByRole('button', { name: 'Add stop' }).tap()
     await expect(frame).toHaveAttribute('data-frame-locked', 'true')
+    await page.getByRole('button', { name: 'Reset editing view' }).tap()
+    await moveFingers([0.57, 0.77], [0.47, 0.67], 0.6)
+    await expect(frame).toHaveAttribute('data-editing-zoom', '1')
+    expect((await frame.boundingBox())!.x - originalFrame.x).toBeCloseTo(-bounds.width * 0.1, 0)
+    expect((await saved(page)).stops).toHaveLength(0)
     const stop = await framePoint(page, 0.52, 0.57)
     await page.touchscreen.tap(stop.x, stop.y)
     await expect.poll(async () => (await saved(page)).stops.length).toBe(1)
