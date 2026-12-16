@@ -262,34 +262,64 @@ test.describe('mobile editing', () => {
     await expect.poll(async () => (await saved(page))?.map).toBeDefined()
     const original = (await saved(page)).map
     await expect(frame).toHaveAttribute('data-frame-locked', 'false')
+    const originalFrame = (await frame.boundingBox())!
+    const workspace = page.getByTestId('map-workspace')
+    const bounds = (await workspace.boundingBox())!
     const originalPng = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
     await page.getByRole('button', { name: 'Draw route' }).tap()
     await expect(frame).toHaveAttribute('data-frame-locked', 'true')
     await expect(page.getByText('Print frame locked', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Zoom in' }).tap()
-    await expect(frame).toHaveAttribute('data-editing-zoom', '2')
-    const first = await framePoint(page, 0.4, 0.45)
-    const second = await framePoint(page, 0.6, 0.45)
-    const left = await framePoint(page, 0.25, 0.45)
-    const right = await framePoint(page, 0.75, 0.45)
-    const movedFirst = await framePoint(page, 0.5, 0.45)
-    const movedSecond = await framePoint(page, 0.7, 0.45)
+
     const client = await page.context().newCDPSession(page)
-    const beforeDrag = await frame.screenshot()
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...first, id: 1 }] })
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...first, id: 1 }, { ...second, id: 2 }] })
-    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...movedFirst, id: 1 }, { ...movedSecond, id: 2 }] })
-    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(frame).toHaveAttribute('data-editing-zoom', '2')
-    expect(Buffer.compare(beforeDrag, await frame.screenshot())).toBe(0)
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...first, id: 1 }, { ...second, id: 2 }] })
-    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...left, id: 1 }, { ...right, id: 2 }] })
-    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    async function moveFingers(from: [number, number], to: [number, number], y: number) {
+      const touchPoints = (positions: [number, number]) => positions.map((x, index) => ({
+        x: bounds.x + x * bounds.width, y: bounds.y + y * bounds.height, id: index + 1,
+      }))
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touchPoints(from) })
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touchPoints(to) })
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+
+    // Start the pinch in the gray map above the print area.
+    await moveFingers([0.73, 0.93], [0.705, 0.955], 0.09)
+    await expect.poll(async () => Number(await frame.getAttribute('data-editing-zoom'))).toBeCloseTo(1.25)
+    const expanded = (await frame.boundingBox())!
+    expect(expanded.width / originalFrame.width).toBeCloseTo(1.25)
+    const anchorX = bounds.x + 0.83 * bounds.width
+    const anchorY = bounds.y + 0.09 * bounds.height
+    expect(Math.abs(expanded.x - (anchorX + (originalFrame.x - anchorX) * 1.25))).toBeLessThan(1)
+    expect(Math.abs(expanded.y - (anchorY + (originalFrame.y - anchorY) * 1.25))).toBeLessThan(1)
+
+    const view = PNG.sync.read(await workspace.screenshot())
+    const colorAt = (x: number, y: number) => {
+      const offset = (Math.round(view.height * y) * view.width + Math.round(view.width * x)) * 4
+      return [...view.data.subarray(offset, offset + 3)]
+    }
+    const outside = colorAt(0.82, 0.1)
+    expect(outside[0]).toBe(outside[1])
+    expect(outside[1]).toBe(outside[2])
+    expect(colorAt(0.82, 0.4)).toEqual([240, 243, 231])
+
+    const beforeDrag = await workspace.screenshot()
+    await moveFingers([0.4, 0.6], [0.5, 0.7], 0.45)
+    expect(Buffer.compare(beforeDrag, await workspace.screenshot())).toBe(0)
+    await moveFingers([0.4, 0.6], [0.25, 0.75], 0.48)
     await expect.poll(async () => Number(await frame.getAttribute('data-editing-zoom'))).toBeGreaterThan(3)
+    const cropped = (await frame.boundingBox())!
+    expect(cropped.x).toBeLessThan(bounds.x)
+    expect(cropped.y).toBeLessThan(bounds.y)
+    expect(cropped.x + cropped.width).toBeGreaterThan(bounds.x + bounds.width)
+    expect(cropped.y + cropped.height).toBeGreaterThan(bounds.y + bounds.height)
     const editingPng = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
     expect([editingPng.width, editingPng.height]).toEqual([originalPng.width, originalPng.height])
     expect(Buffer.compare(editingPng.data, originalPng.data)).toBe(0)
 
+    await moveFingers([0.25, 0.75], [0.44, 0.56], 0.48)
+    await expect(frame).toHaveAttribute('data-editing-zoom', '1')
+    expect(await frame.boundingBox()).toEqual(originalFrame)
+
+    await page.getByRole('button', { name: 'Zoom in' }).tap()
+    await expect(frame).toHaveAttribute('data-editing-zoom', '2')
     await stroke(page, [[0.38, 0.45], [0.61, 0.49]])
     await expect.poll(async () => (await saved(page)).routes.length).toBe(1)
     await page.getByRole('button', { name: 'Add stop' }).tap()
@@ -300,11 +330,12 @@ test.describe('mobile editing', () => {
     expect((await saved(page)).map).toEqual(original)
     const exported = JSON.parse((await content(await downloadFile(page, 'Save project'))).toString()) as Project
     expect(exported.map).toEqual(original)
-    await page.getByRole('button', { name: 'Reset editing zoom' }).tap()
-    await expect(frame).toHaveAttribute('data-editing-zoom', '1')
 
     await page.getByRole('button', { name: 'Pan map' }).tap()
     await expect(frame).toHaveAttribute('data-frame-locked', 'false')
+    await expect(frame).toHaveAttribute('data-editing-zoom', '1')
+    expect(await frame.boundingBox()).toEqual(originalFrame)
+    expect((await saved(page)).map).toEqual(original)
     await page.getByRole('button', { name: 'Zoom in' }).tap()
     await expect.poll(async () => (await saved(page)).map.zoom).toBeGreaterThan(original.zoom)
 
