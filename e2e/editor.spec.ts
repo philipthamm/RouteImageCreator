@@ -116,9 +116,11 @@ test('edits geographic routes and stops, changes the frame, and restores a JSON 
   const current = await saved(page)
   expect(current.routes).toEqual(before.routes)
   expect(current.map.center).not.toEqual(before.map.center)
-  await page.setViewportSize({ width: 390, height: 820 })
+  await page.setViewportSize({ width: 320, height: 720 })
   await expect(page.getByTestId('print-frame')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  const exportButton = (await page.getByRole('button', { name: 'PNG exportieren' }).boundingBox())!
+  expect(exportButton.x + exportButton.width).toBeLessThan(320)
 
   const backup = await content(await downloadFile(page, 'Projekt speichern'))
   const exported = JSON.parse(backup.toString()) as Project
