@@ -6,7 +6,7 @@ A static editor for photo book travel maps. Draw routes and stops over OpenStree
 
 ## Editor
 
-1. Set the paper size, orientation and resolution in **Paper**. Choose a style in **Map**.
+1. Set the paper size, orientation and resolution in **Paper**. Choose a style in **Map**. Clear **Show map labels** to hide map text, including city names, in the editor and PNG export.
 2. Use **Pan** to position or zoom the print frame. The frame locks automatically in **Draw** and **Stop**.
 3. Use **Draw** to sketch the route and **Stop** to add markers. Each stroke is saved as a separate segment. Drag a stop to move it. **Route** and **Stops** contain styling and deletion controls.
 4. In **Draw** or **Stop**, drag with two fingers, hold **Shift** while dragging, or drag with the middle mouse button to move the map. Pinch, scroll, or use the zoom buttons to zoom. The frame stays attached to the same geographic area. The area inside stays in color and the surrounding map is shaded gray. Select **Pan** or **Reset editing view** to see the full print frame again. The PNG and project file use the locked print area.
