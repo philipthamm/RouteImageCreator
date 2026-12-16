@@ -42,10 +42,12 @@ a:hover { text-decoration: underline; }
   gap: 12px;
 }
 .brand, .header-actions { display: flex; align-items: center; gap: 9px; }
-.brand { gap: 11px; }
+.brand { gap: 11px; min-width: 0; }
+.header-actions { flex: none; }
 .brand-icon {
   display: grid;
   place-items: center;
+  flex: none;
   width: 35px;
   height: 35px;
   border-radius: 9px;
@@ -59,6 +61,9 @@ a:hover { text-decoration: underline; }
   font-weight: 720;
   line-height: 1;
   letter-spacing: -.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .secondary-button, .primary-button, .subtle-button {
@@ -377,6 +382,11 @@ a:hover { text-decoration: underline; }
 
 @media (max-width: 380px) {
   .settings { grid-template-columns: 1fr; }
+  .topbar { gap: 6px; padding-inline: 8px; }
   .brand h1 { font-size: 13px; }
+  .brand-icon { width: 27px; height: 27px; }
+  .header-actions { gap: 3px; }
+  .project-button { min-width: 28px; }
+  .primary-button { gap: 4px; padding-inline: 5px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
