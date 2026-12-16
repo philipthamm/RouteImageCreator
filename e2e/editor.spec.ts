@@ -159,6 +159,7 @@ test('edits geographic routes and stops, changes the frame, and restores a JSON 
   const portrait = (await page.getByTestId('print-frame').boundingBox())!
   expect(portrait.width / portrait.height).toBeCloseTo(148 / 210, 2)
   await page.getByRole('button', { name: 'Draw route' }).click()
+  await expect.poll(async () => (await saved(page))?.paper).toMatchObject({ preset: 'A5', widthMm: 148, heightMm: 210 })
   const camera = (await saved(page)).map
   await page.keyboard.down('Shift')
   await stroke(page, [[0.35, 0.4], [0.5, 0.45]])
