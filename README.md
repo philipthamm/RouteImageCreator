@@ -41,6 +41,8 @@ Benutzerdefinierte Seitenlängen liegen zwischen 10 und 1000 mm. Das tatsächlic
 
 ## Kartendaten und Lizenz
 
-Der Anwendungscode steht unter der [MIT-Lizenz](LICENSE). Die Kartenstile Positron, Liberty und Bright kommen aus [OpenFreeMap Styles](https://github.com/hyperknot/openfreemap-styles). Stile, Kartenkacheln und Kartenbeschriftungen werden beim Anzeigen und Rendern über den öffentlichen [OpenFreeMap-Dienst](https://openfreemap.org/tos/) geladen. Projektdaten und Bildexport bleiben im Browser.
+Der Anwendungscode steht unter der MIT-Lizenz. Der Produktionsbuild enthält die Lizenzhinweise der gebündelten Abhängigkeiten in `THIRD_PARTY_LICENSES.txt`. [MIT-Lizenz](LICENSE)
+
+Die Kartenstile Positron, Liberty und Bright kommen aus [OpenFreeMap Styles](https://github.com/hyperknot/openfreemap-styles). Stile, Kartenkacheln und Kartenbeschriftungen werden beim Anzeigen und Rendern über den öffentlichen [OpenFreeMap-Dienst](https://openfreemap.org/tos/) geladen. Projektdaten und Bildexport bleiben im Browser.
 
 Die Karte enthält Daten von © OpenStreetMap-Mitwirkenden (ODbL), bereitgestellt über OpenMapTiles und OpenFreeMap. Der Editor zeigt die Quellen auf der Seite und im PNG. [OpenStreetMap-Lizenz und Quellenangaben](https://www.openstreetmap.org/copyright)
