@@ -5,16 +5,19 @@ import type { Point } from './geometry'
 import { fullView, inspectionCamera, inspectionLimit, maxInspectionZoom, navigateInspection, type Inspection } from './inspection'
 import { createMap, mapStyleTransform } from './mapRenderer'
 import { designSize, fitFrame, type Frame } from './printFrame'
-import { maxZoom, styleUrl, wrapLongitude, type Camera, type Project, type Tool } from './project'
+import { maxLatitude, maxZoom, nearestLongitude, styleUrl, wrapLongitude,
+  type Camera, type Coordinate, type LabelStyle, type Project, type Tool } from './project'
 import { RouteEditor, type EditCallbacks } from './RouteEditor'
 
 export interface MapController {
   snapshot: () => Camera
+  pastePosition: (anchor: Coordinate) => Coordinate
 }
 
 interface Props extends EditCallbacks {
   project: Project
   selected: string | null
+  labelStyle: LabelStyle
   tool: Tool
   controller: RefObject<MapController | null>
   onCamera: (camera: Camera) => void
@@ -35,6 +38,7 @@ export function MapView(props: Props) {
   const { project, selected, tool, controller } = props
   const stage = useRef<HTMLDivElement>(null)
   const mapElement = useRef<HTMLDivElement>(null)
+  const frameElement = useRef<HTMLDivElement>(null)
   const printCamera = useRef<Camera>({ center: project.map.center, zoom: project.map.zoom })
   const fittedCamera = useRef(printCamera.current)
   const [inspection, setInspection] = useState(fullView)
@@ -134,7 +138,33 @@ export function MapView(props: Props) {
     preview.on('moveend', publishCamera)
     preview.getCanvas().setAttribute('aria-label', 'Interactive map')
     preview.getCanvas().addEventListener('webglcontextlost', contextLost)
-    controller.current = { snapshot: () => printCamera.current }
+    controller.current = {
+      snapshot: () => printCamera.current,
+      pastePosition(anchor) {
+        const canvas = preview.getCanvas()
+        const bounds = canvas.getBoundingClientRect()
+        const frame = frameElement.current!.getBoundingClientRect()
+        const scaleX = canvas.clientWidth / bounds.width
+        const scaleY = canvas.clientHeight / bounds.height
+        const left = Math.max(bounds.left, frame.left)
+        const right = Math.min(bounds.right, frame.right)
+        const top = Math.max(bounds.top, frame.top)
+        const bottom = Math.min(bounds.bottom, frame.bottom)
+        if (right <= left || bottom <= top) return printCamera.current.center
+
+        const point = preview.project([nearestLongitude(anchor[0], preview.getCenter().lng), anchor[1]])
+        const x = bounds.left + point.x / scaleX
+        const y = bounds.top + point.y / scaleY
+        const inside = x >= left && x <= right && y >= top && y <= bottom
+        const targetX = inside ? x + (x + 24 < right ? 24 : -24) : (left + right) / 2
+        const targetY = inside ? y + (y + 24 < bottom ? 24 : -24) : (top + bottom) / 2
+        const { lng, lat } = preview.unproject([
+          (Math.max(left, Math.min(right, targetX)) - bounds.left) * scaleX,
+          (Math.max(top, Math.min(bottom, targetY)) - bounds.top) * scaleY,
+        ])
+        return [wrapLongitude(lng), Math.max(-maxLatitude, Math.min(maxLatitude, lat))]
+      },
+    }
     setMap(preview)
     return () => {
       controller.current = null
@@ -296,7 +326,8 @@ export function MapView(props: Props) {
     '--frame-bottom': `${Math.max(0, Math.min(dimensions.height, top + height))}px`,
   } as CSSProperties
 
-  return <div ref={stage} className={`map-stage mode-${tool}`} data-testid="map-workspace">
+  return <div ref={stage} className={`map-stage mode-${tool}`} data-testid="map-workspace"
+    role="region" aria-label="Map workspace" tabIndex={-1}>
     {measurable && <>
       <div className="map-surface" style={{
         ...workspace, transform: `scale(${scaleX}, ${scaleY})`,
@@ -304,10 +335,14 @@ export function MapView(props: Props) {
         <div ref={mapElement} className="workspace-map" inert={editing} />
         <RouteEditor {...props} map={map} size={workspace} frame={printFrame} scale={scale} project={project}
           frameScale={printFrame.width / design.width}
-          selected={selected} tool={tool} ready={loaded} onNavigateStart={startNavigation} onNavigate={navigate} />
+          selected={selected} tool={tool} ready={loaded} onNavigateStart={startNavigation} onNavigate={navigate}
+          onSelect={(id) => {
+            stage.current?.focus({ preventScroll: true })
+            props.onSelect(id)
+          }} />
       </div>
       <div className="print-shade" style={shade} aria-hidden="true" />
-      <div className="paper-frame" data-testid="print-frame" data-map-status={status}
+      <div ref={frameElement} className="paper-frame" data-testid="print-frame" data-map-status={status}
         data-frame-locked={editing} data-editing-zoom={view.scale} style={{ left, top, width, height }}>
         <span className="frame-corner top-left" /><span className="frame-corner top-right" />
         <span className="frame-corner bottom-left" /><span className="frame-corner bottom-right" />

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { defaultProject, parseProject, type Geometry, type Project } from './project'
+import { defaultProject, parseProject, type Geometry, type LabelStyle, type Project } from './project'
 
 export const storageKey = 'route-image-creator/project-v1'
 type Update<T> = (current: T) => T
@@ -12,7 +12,7 @@ interface State {
 
 type Action =
   | { type: 'update'; update: Update<Project> }
-  | { type: 'edit'; update: Update<Geometry> }
+  | { type: 'edit'; update: Update<Geometry>; labelStyle?: LabelStyle }
   | { type: 'import'; project: Project }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -29,7 +29,9 @@ export function projectReducer(state: State, action: Action): State {
       const before = geometryOf(state.project)
       const after = action.update(before)
       if (before.routes === after.routes && before.stops === after.stops && before.labels === after.labels) return state
-      return { project: { ...state.project, ...after }, past: [...state.past.slice(-39), before], future: [] }
+      const project = { ...state.project, ...after }
+      if (action.labelStyle) project.labelStyle = action.labelStyle
+      return { project, past: [...state.past.slice(-39), before], future: [] }
     }
     case 'undo': {
       const previous = state.past.at(-1)

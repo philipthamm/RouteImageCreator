@@ -34,13 +34,15 @@ const coordinate = z.tuple([z.number().min(-maxRouteLongitude).max(maxRouteLongi
 const center = z.tuple([z.number().min(-180).max(180), latitude])
 const id = z.string().min(1).max(100)
 const color = z.string().regex(/^#[0-9a-f]{6}$/i)
+const labelStyleSchema = z.object({
+  color, font: z.enum(['sans', 'serif', 'mono']), size: z.number().int().min(minLabelSize).max(maxLabelSize),
+  outline: z.boolean(), outlineColor: color,
+})
 const geometry = z.object({
   routes: z.array(z.object({ id, coordinates: z.array(coordinate).min(2).max(maxRoutePoints) })).max(maxRoutes),
   stops: z.array(z.object({ id, coordinate: center })).max(maxStops),
   labels: z.array(z.object({
-    id, coordinate: center, text: z.string().max(maxLabelLength), color,
-    font: z.enum(['sans', 'serif', 'mono']), size: z.number().int().min(minLabelSize).max(maxLabelSize),
-    outline: z.boolean(), outlineColor: color,
+    id, coordinate: center, text: z.string().max(maxLabelLength), ...labelStyleSchema.shape,
   })).max(maxLabels).default([]),
 })
 const paperSchema = z.object({
@@ -65,6 +67,7 @@ const schema = z.object({
     zoom: z.number().min(minZoom).max(maxZoom),
   }),
   ...geometry.shape,
+  labelStyle: labelStyleSchema.optional(),
   routeStyle: z.object({
     color, pattern: z.enum(['dots', 'dashes', 'solid']),
     size: z.number().min(2).max(24),
@@ -86,12 +89,17 @@ export type Paper = Project['paper']
 export type Geometry = z.infer<typeof geometry>
 export type Coordinate = Project['map']['center']
 export type MapLabel = Project['labels'][number]
+export type LabelStyle = z.infer<typeof labelStyleSchema>
 export type Camera = Pick<Project['map'], 'center' | 'zoom'>
-export type Tool = 'pan' | 'draw' | 'erase' | 'stop' | 'label'
+export type Tool = 'navigate' | 'pan' | 'draw' | 'erase' | 'stop' | 'label'
 
 export const defaultLabelStyle = {
   color: '#182724', font: 'sans', size: 28, outline: true, outlineColor: '#ffffff',
-} satisfies Omit<MapLabel, 'id' | 'coordinate' | 'text'>
+} satisfies LabelStyle
+
+export function labelStyleOf({ color, font, size, outline, outlineColor }: LabelStyle): LabelStyle {
+  return { color, font, size, outline, outlineColor }
+}
 
 export const defaultProject: Project = {
   version: 1,

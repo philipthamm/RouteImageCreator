@@ -7,12 +7,14 @@ A static editor for photo book travel maps. Draw routes and stops over OpenStree
 ## Editor
 
 1. Set the paper size, orientation and resolution in **Paper**. Choose a style in **Map**. Clear **Show map labels** to hide map text, including city names, in the editor and PNG export.
-2. Use **Pan** to position or zoom the print frame. The frame locks automatically in **Draw** and **Stop**.
+2. **Navigate** is selected when the editor opens. Drag or zoom to explore the map while keeping the print frame locked. Use **Frame** to set the area that will appear in the export.
 3. Use **Draw** to sketch the route and **Stop** to add markers. Each stroke is saved as a separate segment. Drag a stop to move it, or select it in **Stops** to delete it. In **Route**, select **Route eraser** and drag across the part to remove. Use **Undo** to restore an erased section.
-4. In **Draw** or **Stop**, drag with two fingers, hold **Shift** while dragging, or drag with the middle mouse button to move the map. Pinch, scroll, or use the zoom buttons to zoom. The frame stays attached to the same geographic area. The area inside stays in color and the surrounding map is shaded gray. Select **Pan** or **Reset editing view** to see the full print frame again. The PNG and project file use the locked print area.
+4. In **Draw** or **Stop**, drag with two fingers, hold **Shift** while dragging, or drag with the middle mouse button to move the map. Pinch, scroll, or use the zoom buttons to zoom. The frame stays attached to the same geographic area. The area inside stays in color and the surrounding map is shaded gray. Select **Frame** or **Reset editing view** to see the full print frame again. The PNG and project file use the locked print area.
 5. Use **Export PNG** to download the picture. **Save project** downloads the settings and coordinates as JSON. **Open project** restores them. The browser also saves the current project locally.
 
 Use **Text** and click the map to type at the cursor. Double-click an existing label to edit it in place. Press **Enter** to save, **Shift+Enter** for a new line, or **Escape** to cancel. Drag a label with the **Text** tool to move it. Use **Labels** to set its font, size, color, and outline. Labels scale with the print frame while you zoom and keep their chosen size in the exported PNG.
+
+New labels use the style of the last edited label. Use **Copy label** and **Paste label** in **Labels** to duplicate a label with its formatting. In the **Text** tool, use **Ctrl+C** and **Ctrl+V**, or **Command+C** and **Command+V** on macOS, with focus outside the text fields.
 
 ## Development
 

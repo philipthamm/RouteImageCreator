@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Check, Download, FileDown, FolderOpen, Hand, MapPin, Pencil, Redo2, Route, Type, Undo2, X } from 'lucide-react'
+import { Check, Crop, Download, FileDown, FolderOpen, MapPin, MousePointer2, Pencil, Redo2, Route, Type, Undo2, X } from 'lucide-react'
 import { drawAttribution, mapCredits, sources } from './attribution'
 import { download } from './download'
 import { exportPng } from './exportService'
 import { MapView, type MapController } from './MapView'
 import { designSize } from './printFrame'
-import { defaultLabelStyle, maxLabels, maxProjectBytes, maxRouteLongitude, maxRoutePoints, maxRoutes, maxStops, parseProject, type Camera, type Coordinate, type MapLabel, type Project, type Tool } from './project'
+import { defaultLabelStyle, labelStyleOf, maxLabels, maxProjectBytes, maxRouteLongitude, maxRoutePoints, maxRoutes, maxStops,
+  parseProject, type Camera, type Coordinate, type LabelStyle, type MapLabel, type Project, type Tool } from './project'
 import { useProject } from './projectStore'
 import { drawOverlay } from './routeRenderer'
 import { StylePanel } from './StylePanel'
 
 const tools = [
-  { id: 'pan', title: 'Pan map', label: 'Pan', icon: Hand },
+  { id: 'navigate', title: 'Navigate map', label: 'Navigate', icon: MousePointer2 },
+  { id: 'pan', title: 'Set print frame', label: 'Frame', icon: Crop },
   { id: 'draw', title: 'Draw route', label: 'Draw', icon: Pencil },
   { id: 'stop', title: 'Add stop', label: 'Stop', icon: MapPin },
   { id: 'label', title: 'Add text label', label: 'Text', icon: Type },
 ] as const
 
 const hints = {
+  navigate: 'Drag or zoom to explore the map. The print frame is locked.',
   pan: 'Position the map inside the print frame',
   draw: 'Drag to draw. Two fingers or Shift-drag to pan.',
   erase: 'Drag across the route to erase. Two fingers or Shift-drag to pan.',
@@ -27,14 +30,17 @@ const hints = {
 
 export function App() {
   const { project, dispatch, past, future, saved } = useProject()
-  const [tool, setTool] = useState<Tool>('pan')
+  const [tool, setTool] = useState<Tool>('navigate')
   const [selected, setSelected] = useState<string | null>(null)
+  const [copiedLabel, setCopiedLabel] = useState<MapLabel | null>(null)
   const [ready, setReady] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null)
   const controller = useRef<MapController>(null)
   const input = useRef<HTMLInputElement>(null)
   const exportActive = useRef(false)
+  const selectedLabel = project.labels.find((label) => label.id === selected)
+  const labelStyle = project.labelStyle ?? project.labels.at(-1) ?? defaultLabelStyle
 
   function cameraChanged(camera: Camera) {
     dispatch({ type: 'update', update: (current) => ({ ...current, map: { ...current.map, ...camera } }) })
@@ -62,18 +68,24 @@ export function App() {
         event.preventDefault()
         dispatch({ type: 'redo' })
         setSelected(null)
+      } else if (tool === 'label' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c' && selectedLabel) {
+        event.preventDefault()
+        copyLabel()
+      } else if (tool === 'label' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v' && copiedLabel && ready) {
+        event.preventDefault()
+        pasteLabel()
       } else if ((tool === 'stop' || tool === 'label') && selected && (event.key === 'Delete' || event.key === 'Backspace')) {
         event.preventDefault()
         if (tool === 'label') deleteLabel()
         else deleteStop(selected)
       } else if (event.key === 'Escape') {
-        setTool('pan')
+        setTool('navigate')
         setSelected(null)
       }
     }
     window.addEventListener('keydown', keyDown)
     return () => window.removeEventListener('keydown', keyDown)
-  }, [selected, tool, dispatch])
+  })
 
   function addRoute(coordinates: Coordinate[]) {
     const count = project.routes.reduce((sum, section) => sum + section.coordinates.length, 0)
@@ -111,19 +123,34 @@ export function App() {
     }) })
   }
 
-  function addLabel(coordinate: Coordinate, text: string) {
+  function addLabel(coordinate: Coordinate, text: string, style: LabelStyle) {
     if (project.labels.length >= maxLabels) {
       setNotice({ message: 'This project has reached the label limit.', error: true })
       return
     }
-    const label = { ...defaultLabelStyle, id: crypto.randomUUID(), coordinate, text }
-    dispatch({ type: 'edit', update: (current) => ({ ...current, labels: [...current.labels, label] }) })
+    const labelStyle = labelStyleOf(style)
+    const label = { ...labelStyle, id: crypto.randomUUID(), coordinate, text }
+    dispatch({ type: 'edit', labelStyle, update: (current) => ({ ...current, labels: [...current.labels, label] }) })
     setSelected(label.id)
   }
 
+  function copyLabel() {
+    if (selectedLabel) setCopiedLabel(selectedLabel)
+  }
+
+  function pasteLabel() {
+    if (!copiedLabel || !ready || !controller.current) return
+    const coordinate = controller.current.pastePosition(selectedLabel?.coordinate ?? copiedLabel.coordinate)
+    addLabel(coordinate, copiedLabel.text, copiedLabel)
+    setTool('label')
+  }
+
   function updateLabel(id: string, changes: Partial<Omit<MapLabel, 'id'>>) {
-    dispatch({ type: 'edit', update: (current) => ({
-      ...current, labels: current.labels.map((label) => label.id === id ? { ...label, ...changes } : label),
+    const label = project.labels.find((item) => item.id === id)
+    if (!label) return
+    const updated = { ...label, ...changes }
+    dispatch({ type: 'edit', labelStyle: labelStyleOf(updated), update: (current) => ({
+      ...current, labels: current.labels.map((item) => item.id === id ? { ...item, ...changes } : item),
     }) })
   }
 
@@ -146,7 +173,7 @@ export function App() {
       const imported = parseProject(await file.text())
       dispatch({ type: 'import', project: imported })
       setSelected(null)
-      setTool('pan')
+      setTool('navigate')
       setNotice({ message: 'Project opened.', error: false })
     } catch (error) {
       setNotice({ message: error instanceof Error ? error.message : 'The project could not be opened.', error: true })
@@ -206,7 +233,7 @@ export function App() {
     </header>
     <div className="editor-body">
       <div className="map-column">
-        <MapView project={project} tool={tool} selected={selected} controller={controller} toolbar={toolbar}
+        <MapView project={project} tool={tool} selected={selected} labelStyle={labelStyle} controller={controller} toolbar={toolbar}
           onCamera={cameraChanged} onReady={setReady} onRoute={addRoute} onEraseRoutes={applyErasure}
           onStop={addStop} onMoveStop={moveStop} onSelect={setSelected}
           onLabel={addLabel} onMoveLabel={(id, coordinate) => updateLabel(id, { coordinate })}
@@ -227,7 +254,8 @@ export function App() {
         onStopStyle={(stopStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, stopStyle }) })}
         onClearRoute={() => dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [] }) })}
         onSelectStop={(id) => { setSelected(id); setTool('stop') }} onDeleteStop={deleteStop} onDeleteLabel={deleteLabel}
-        onSelectLabel={selectLabel} onEditLabel={updateLabel} />
+        onSelectLabel={selectLabel} onEditLabel={updateLabel}
+        onCopyLabel={copyLabel} onPasteLabel={pasteLabel} canPasteLabel={ready && !!copiedLabel} />
     </div>
     {!saved && <div className="storage-warning" role="status">Local storage is unavailable in this browser.</div>}
     {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}>
