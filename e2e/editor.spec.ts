@@ -395,7 +395,9 @@ test.describe('mobile editing', () => {
     expect((await saved(page)).map).toEqual(original)
     expect((await saved(page)).stops).toHaveLength(0)
     await page.getByRole('button', { name: 'Reset editing view' }).tap()
+    await expect.poll(() => frame.boundingBox()).toEqual(originalFrame)
     await page.getByRole('button', { name: 'Draw route' }).tap()
+    await expect(page.getByRole('button', { name: 'Draw route' })).toHaveAttribute('aria-pressed', 'true')
 
     // Start the pinch in the gray map to the right of the toolbar.
     await moveFingers([0.81, 0.97], [0.79, 0.99], 0.09)
