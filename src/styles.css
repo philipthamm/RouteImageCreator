@@ -16,8 +16,8 @@
 body { margin: 0; min-width: 290px; }
 button, select, input[type="checkbox"], input[type="color"], input[type="range"] { cursor: pointer; }
 button:disabled { cursor: default; opacity: .46; }
-button, input, select { font: inherit; }
-button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+button, input, select, textarea { font: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
   outline: 2px solid #388976;
   outline-offset: 3px;
 }
@@ -142,6 +142,23 @@ a:hover { text-decoration: underline; }
 }
 .route-overlay { touch-action: none; pointer-events: none; }
 .route-overlay.tool-draw, .route-overlay.tool-erase, .route-overlay.tool-stop, .route-overlay.tool-label { pointer-events: auto; cursor: crosshair; }
+.route-overlay.tool-label { cursor: text; }
+.inline-map-text {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: #125e57;
+  font-weight: 600;
+  text-align: center;
+}
+.inline-map-text:focus-visible { outline: 0; }
+.inline-map-text::selection { color: transparent; background: #248b7660; }
 .frame-corner { position: absolute; width: 11px; height: 11px; border: 0 solid #fff; }
 .frame-corner.top-left { top: -1px; left: -1px; border-top-width: 3px; border-left-width: 3px; }
 .frame-corner.top-right { top: -1px; right: -1px; border-top-width: 3px; border-right-width: 3px; }
@@ -302,7 +319,7 @@ a:hover { text-decoration: underline; }
   font-size: 11px;
   font-weight: 650;
 }
-.settings select, .dimension input, .label-field input {
+.settings select, .dimension input, .label-field textarea {
   width: 100%;
   min-height: 33px;
   border: 1px solid #ccd8cd;
@@ -313,6 +330,7 @@ a:hover { text-decoration: underline; }
   font-size: 13px;
 }
 .label-field { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+.label-field textarea { resize: vertical; }
 .label-help { margin: 0; color: var(--muted); font-size: 12px; }
 .dimensions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dimension { color: var(--muted); font-size: 11px; }
@@ -430,7 +448,7 @@ a:hover { text-decoration: underline; }
   .map-stage { height: clamp(165px, 44dvh, 560px); }
   .settings { border-left: 0; }
   .settings-tabs button { min-height: 39px; }
-  .label-field input { font-size: 16px; }
+  .label-field textarea { font-size: 16px; }
   .frame-lock { bottom: 8px; left: 10px; }
   .map-footer { padding-inline: 10px; }
   .color-row { flex-wrap: wrap; }

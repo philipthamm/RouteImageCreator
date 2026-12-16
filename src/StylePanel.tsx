@@ -242,11 +242,11 @@ export function StylePanel({
           </select>
         </div>}
         {label ? <>
-          <label className="label-field">
-            Label text
-            <input type="text" maxLength={maxLabelLength} value={label.text}
+          <div className="label-field">
+            <label htmlFor={`${prefix}-label-text`}>Label text</label>
+            <textarea id={`${prefix}-label-text`} rows={2} maxLength={maxLabelLength} value={label.text}
               onChange={(event) => onEditLabel(label.id, { text: event.currentTarget.value })} />
-          </label>
+          </div>
           <div className="label-field">
             <label htmlFor={`${prefix}-label-font`}>Font</label>
             <select id={`${prefix}-label-font`} value={label.font} onChange={(event) => onEditLabel(label.id, { font: event.currentTarget.value as MapLabel['font'] })}>
