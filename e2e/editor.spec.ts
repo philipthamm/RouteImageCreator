@@ -101,7 +101,7 @@ test('places, styles, moves and exports custom map text', async ({ page }) => {
   await stroke(page, [[0.4, 0.42], [0.58, 0.56]])
   await expect.poll(async () => (await saved(page)).labels[0].coordinate).not.toEqual(before.coordinate)
   const label = (await saved(page)).labels[0]
-  await page.getByRole('button', { name: 'Pan map' }).click()
+  await page.getByRole('button', { name: 'Set print frame' }).click()
   const moved = await framePoint(page, 0.58, 0.56)
   await page.mouse.dblclick(moved.x, moved.y)
   await expect(inlineText).toBeFocused()
@@ -150,6 +150,26 @@ test('places, styles, moves and exports custom map text', async ({ page }) => {
   await page.getByRole('tab', { name: 'Labels' }).click()
   await page.getByLabel('Map label', { exact: true }).selectOption(label.id)
   await expect(page.getByLabel('Label text', { exact: true })).toHaveValue(label.text)
+  await page.getByRole('button', { name: 'Copy label' }).click()
+  await page.keyboard.press('Control+v')
+  await expect.poll(async () => (await saved(page)).labels.length).toBe(2)
+  const duplicate = (await saved(page)).labels[1]
+  expect(duplicate).toMatchObject({
+    text: label.text, font: label.font, size: label.size, color: label.color,
+    outline: label.outline, outlineColor: label.outlineColor,
+  })
+  expect(duplicate.id).not.toBe(label.id)
+  expect(duplicate.coordinate).not.toEqual(label.coordinate)
+  await page.getByLabel('Map label', { exact: true }).selectOption(label.id)
+  await page.getByRole('slider', { name: /^Label size/ }).press('Home')
+  await page.getByLabel('Text outline', { exact: true }).uncheck()
+  const newLabel = await framePoint(page, 0.25, 0.72)
+  await page.mouse.click(newLabel.x, newLabel.y)
+  await inlineText.fill('Trailhead')
+  await inlineText.press('Enter')
+  await expect.poll(async () => (await saved(page)).labels[2]).toMatchObject({
+    text: 'Trailhead', font: label.font, size: 10, color: label.color, outline: false, outlineColor: label.outlineColor,
+  })
 })
 
 test('edits geographic routes and stops, changes the frame, and restores a JSON project', async ({ page }) => {
@@ -206,7 +226,7 @@ test('edits geographic routes and stops, changes the frame, and restores a JSON 
   await page.getByRole('tab', { name: 'Route', exact: true }).click()
   await page.getByRole('button', { name: 'Solid', exact: true }).click()
   await page.getByRole('button', { name: 'Petrol', exact: true }).click()
-  await page.getByRole('button', { name: 'Pan map' }).click()
+  await page.getByRole('button', { name: 'Set print frame' }).click()
   await stroke(page, [[0.5, 0.5], [0.58, 0.56]])
   await page.getByRole('button', { name: 'Zoom in' }).click()
   await expect.poll(async () => (await saved(page)).map.zoom).toBeGreaterThan(before.map.zoom + 0.8)
@@ -352,18 +372,18 @@ test.describe('mobile editing', () => {
 
     await expect.poll(async () => (await saved(page))?.map).toBeDefined()
     const original = (await saved(page)).map
-    await expect(frame).toHaveAttribute('data-frame-locked', 'false')
+    await expect(page.getByRole('button', { name: 'Navigate map' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(frame).toHaveAttribute('data-frame-locked', 'true')
     const originalFrame = (await frame.boundingBox())!
     const workspace = page.getByTestId('map-workspace')
     const bounds = (await workspace.boundingBox())!
     const originalPng = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
     await page.getByRole('button', { name: 'Draw route' }).tap()
-    await expect(frame).toHaveAttribute('data-frame-locked', 'true')
     await expect(page.getByText('Print frame locked', { exact: true })).toBeVisible()
 
     const client = await page.context().newCDPSession(page)
-    async function moveFingers(from: [number, number], to: [number, number], y: number) {
-      const touchPoints = (positions: [number, number]) => positions.map((x, index) => ({
+    async function moveFingers(from: number[], to: number[], y: number) {
+      const touchPoints = (positions: number[]) => positions.map((x, index) => ({
         x: bounds.x + x * bounds.width, y: bounds.y + y * bounds.height, id: index + 1,
       }))
       await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touchPoints(from) })
@@ -371,12 +391,12 @@ test.describe('mobile editing', () => {
       await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
 
-    // Start the pinch in the gray map above the print area.
-    await moveFingers([0.73, 0.93], [0.705, 0.955], 0.09)
+    // Start the pinch in the gray map to the right of the toolbar.
+    await moveFingers([0.81, 0.97], [0.79, 0.99], 0.09)
     await expect.poll(async () => Number(await frame.getAttribute('data-editing-zoom'))).toBeCloseTo(1.25)
     const expanded = (await frame.boundingBox())!
     expect(expanded.width / originalFrame.width).toBeCloseTo(1.25)
-    const anchorX = bounds.x + 0.83 * bounds.width
+    const anchorX = bounds.x + 0.89 * bounds.width
     const anchorY = bounds.y + 0.09 * bounds.height
     expect(Math.abs(expanded.x - (anchorX + (originalFrame.x - anchorX) * 1.25))).toBeLessThan(1)
     expect(Math.abs(expanded.y - (anchorY + (originalFrame.y - anchorY) * 1.25))).toBeLessThan(1)
@@ -433,13 +453,20 @@ test.describe('mobile editing', () => {
     const exported = JSON.parse((await content(await downloadFile(page, 'Save project'))).toString()) as Project
     expect(exported.map).toEqual(original)
 
-    await page.getByRole('button', { name: 'Pan map' }).tap()
+    await page.getByRole('button', { name: 'Set print frame' }).tap()
     await expect(frame).toHaveAttribute('data-frame-locked', 'false')
     await expect(frame).toHaveAttribute('data-editing-zoom', '1')
     expect(await frame.boundingBox()).toEqual(originalFrame)
     expect((await saved(page)).map).toEqual(original)
     await page.getByRole('button', { name: 'Zoom in' }).tap()
     await expect.poll(async () => (await saved(page)).map.zoom).toBeGreaterThan(original.zoom)
+
+    await page.getByRole('button', { name: 'Navigate map' }).tap()
+    await expect(frame).toHaveAttribute('data-frame-locked', 'true')
+    const locked = await saved(page)
+    await moveFingers([0.45], [0.55], 0.55)
+    await expect.poll(async () => (await frame.boundingBox())!.x - originalFrame.x).toBeCloseTo(bounds.width * 0.1, 0)
+    expect(await saved(page)).toEqual(locked)
 
     await page.setViewportSize({ width: 720, height: 360 })
     await expect(tabs).toBeInViewport()

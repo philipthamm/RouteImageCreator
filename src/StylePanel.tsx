@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Eraser, Map as MapIcon, MapPin, Route, Sheet, Trash2, Type } from 'lucide-react'
+import { ClipboardPaste, Copy, Eraser, Map as MapIcon, MapPin, Route, Sheet, Trash2, Type } from 'lucide-react'
 import { labelFonts, maxLabelLength, maxLabelSize, maxMm, minLabelSize, minMm, pixels, presets, styles, type MapLabel, type Paper, type Project } from './project'
 
 interface Props {
@@ -21,6 +21,9 @@ interface Props {
   onSelectLabel: (id: string) => void
   onEditLabel: (id: string, changes: Partial<Omit<MapLabel, 'id' | 'coordinate'>>) => void
   onDeleteLabel: () => void
+  onCopyLabel: () => void
+  onPasteLabel: () => void
+  canPasteLabel: boolean
 }
 
 const routeColors = [
@@ -107,6 +110,7 @@ function Dimension({ label, value, onChange }: { label: string; value: number; o
 export function StylePanel({
   project, selected, erasing, labeling, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
   onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onSelectStop, onDeleteStop, onSelectLabel, onEditLabel, onDeleteLabel,
+  onCopyLabel, onPasteLabel, canPasteLabel,
 }: Props) {
   const [active, setActive] = useState<Tab>('paper')
   const prefix = useId()
@@ -249,6 +253,10 @@ export function StylePanel({
             <option value="" disabled>Select a label</option>
             {project.labels.map((item) => <option key={item.id} value={item.id}>{item.text.trim() || 'Untitled label'}</option>)}
           </select>
+        </div>}
+        {(label || canPasteLabel) && <div className="label-clipboard">
+          <button className="secondary-button" type="button" disabled={!label} onClick={onCopyLabel}><Copy size={15} /> Copy label</button>
+          <button className="secondary-button" type="button" disabled={!canPasteLabel} onClick={onPasteLabel}><ClipboardPaste size={15} /> Paste label</button>
         </div>}
         {label ? <>
           <div className="label-field">

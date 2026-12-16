@@ -3,8 +3,8 @@ import type { Map as LibreMap, MapMouseEvent } from 'maplibre-gl'
 import { drawAttribution } from './attribution'
 import { distance, simplify, smooth, type Point } from './geometry'
 import type { Frame, Size } from './printFrame'
-import { defaultLabelStyle, maxLabelLength, maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude,
-  type Coordinate, type MapLabel, type Project, type Tool } from './project'
+import { maxLabelLength, maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude,
+  type Coordinate, type LabelStyle, type MapLabel, type Project, type Tool } from './project'
 import { eraseRoutes } from './routeEraser'
 import { drawOverlay, labelBounds, markerPositions } from './routeRenderer'
 
@@ -13,7 +13,7 @@ export interface EditCallbacks {
   onEraseRoutes: (routes: Project['routes']) => void
   onStop: (coordinate: Coordinate) => void
   onMoveStop: (id: string, coordinate: Coordinate) => void
-  onLabel: (coordinate: Coordinate, text: string) => void
+  onLabel: (coordinate: Coordinate, text: string, style: LabelStyle) => void
   onMoveLabel: (id: string, coordinate: Coordinate) => void
   onEditLabelText: (id: string, text: string) => void
   onActivateLabel: (id: string) => void
@@ -26,6 +26,7 @@ interface Props extends EditCallbacks {
   frame: Frame
   scale: number
   frameScale: number
+  labelStyle: LabelStyle
   project: Project
   selected: string | null
   tool: Tool
@@ -167,7 +168,7 @@ export function RouteEditor(props: Props) {
   function beginInline(map: LibreMap, point: Point, label?: MapLabel) {
     editingOpen.current = true
     const longitude = map.unproject([point.x, point.y]).lng
-    setInline({ label: label ?? { ...defaultLabelStyle, id: '', coordinate: coordinateAt(map, point), text: '' }, longitude })
+    setInline({ label: label ?? { ...props.labelStyle, id: '', coordinate: coordinateAt(map, point), text: '' }, longitude })
     if (label) props.onActivateLabel(label.id)
   }
 
@@ -178,7 +179,7 @@ export function RouteEditor(props: Props) {
     setInline(null)
     if (!apply || !text.trim() || text === project.labels.find((label) => label.id === inline.label.id)?.text) return
     if (inline.label.id) props.onEditLabelText(inline.label.id, text)
-    else props.onLabel(inline.label.coordinate, text)
+    else props.onLabel(inline.label.coordinate, text, inline.label)
   }
 
   function doubleClick(event: MouseEvent<HTMLCanvasElement>) {
@@ -213,16 +214,20 @@ export function RouteEditor(props: Props) {
       }
     }
     if (!event.isPrimary || pinching.current || gesture.current) return
-    const point = pointAt(event)
-    if (tool === 'draw' || tool === 'erase') {
-      gesture.current = { kind: tool, pointer: event.pointerId, points: [point] }
+    if (tool === 'navigate') {
+      gesture.current = { kind: 'navigate', pointer: event.pointerId }
+      props.onNavigateStart({ x: event.clientX, y: event.clientY })
+    } else if (tool === 'draw' || tool === 'erase') {
+      gesture.current = { kind: tool, pointer: event.pointerId, points: [pointAt(event)] }
     } else if (tool === 'label') {
+      const point = pointAt(event)
       const hit = labelAt(map, point)
       props.onSelect(hit?.label.id ?? null)
       gesture.current = { kind: 'marker', target: 'label', pointer: event.pointerId, start: point,
         offset: hit ? { x: hit.position.x - point.x, y: hit.position.y - point.y } : { x: 0, y: 0 },
         id: hit?.label.id ?? null, moved: false }
     } else {
+      const point = pointAt(event)
       const radius = Math.max(12 / scale, (project.stopStyle.size / 2 + 5) * frameScale)
       const hit = project.stops.findLast((stop) =>
         markerPositions(map, stop.coordinate, size, radius).some((position) => distance(position, point) <= radius),

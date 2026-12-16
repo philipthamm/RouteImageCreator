@@ -143,6 +143,8 @@ a:hover { text-decoration: underline; }
 .route-overlay { touch-action: none; pointer-events: none; }
 .route-overlay.tool-draw, .route-overlay.tool-erase, .route-overlay.tool-stop, .route-overlay.tool-label { pointer-events: auto; cursor: crosshair; }
 .route-overlay.tool-label { cursor: text; }
+.route-overlay.tool-navigate { pointer-events: auto; cursor: grab; }
+.route-overlay.tool-navigate:active { cursor: grabbing; }
 .inline-map-text {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -330,6 +332,7 @@ a:hover { text-decoration: underline; }
   font-size: 13px;
 }
 .label-field { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+.label-clipboard { display: flex; flex-wrap: wrap; gap: 6px; }
 .label-field textarea { resize: vertical; }
 .label-help { margin: 0; color: var(--muted); font-size: 12px; }
 .dimensions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
