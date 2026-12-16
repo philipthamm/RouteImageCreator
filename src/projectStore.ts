@@ -17,8 +17,8 @@ type Action =
   | { type: 'undo' }
   | { type: 'redo' }
 
-function geometryOf({ routes, stops }: Project): Geometry {
-  return { routes, stops }
+function geometryOf({ routes, stops, labels }: Project): Geometry {
+  return { routes, stops, labels }
 }
 
 export function projectReducer(state: State, action: Action): State {
@@ -28,7 +28,7 @@ export function projectReducer(state: State, action: Action): State {
     case 'edit': {
       const before = geometryOf(state.project)
       const after = action.update(before)
-      if (before.routes === after.routes && before.stops === after.stops) return state
+      if (before.routes === after.routes && before.stops === after.stops && before.labels === after.labels) return state
       return { project: { ...state.project, ...after }, past: [...state.past.slice(-39), before], future: [] }
     }
     case 'undo': {

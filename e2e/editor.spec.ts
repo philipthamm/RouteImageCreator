@@ -72,6 +72,53 @@ function inspectPng(bytes: Buffer, width: number, height: number, dpi: number) {
   return pixel
 }
 
+test('places, styles, moves and exports custom map text', async ({ page }) => {
+  await open(page)
+  await page.getByLabel('Paper size').selectOption('A5')
+  await page.getByRole('tab', { name: 'Map', exact: true }).click()
+  await page.getByLabel('Show map labels', { exact: true }).uncheck()
+  await expect(page.getByTestId('print-frame')).toHaveAttribute('data-map-status', 'ready')
+  await page.getByRole('button', { name: 'Add text label' }).click()
+  const start = await framePoint(page, 0.4, 0.42)
+  await page.mouse.click(start.x, start.y)
+  await expect(page.getByRole('tabpanel', { name: 'Labels' })).toBeVisible()
+  await page.getByLabel('Label text', { exact: true }).fill('Trail summit')
+  await page.getByLabel('Font', { exact: true }).selectOption('serif')
+  await page.getByRole('slider', { name: /^Label size/ }).press('End')
+  await page.getByLabel('Label text color', { exact: true }).fill('#ff00ff')
+  await page.getByLabel('Label outline color', { exact: true }).fill('#00ffff')
+  await expect.poll(async () => (await saved(page)).labels[0]).toMatchObject({
+    text: 'Trail summit', font: 'serif', size: 72, color: '#ff00ff', outline: true, outlineColor: '#00ffff',
+  })
+  const before = (await saved(page)).labels[0]
+  await stroke(page, [[0.4, 0.42], [0.58, 0.56]])
+  await expect.poll(async () => (await saved(page)).labels[0].coordinate).not.toEqual(before.coordinate)
+  const label = (await saved(page)).labels[0]
+
+  const image = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
+  const colors = new Set<string>()
+  for (let y = Math.floor(image.height * 0.45); y < image.height * 0.67; y++) {
+    for (let x = Math.floor(image.width * 0.34); x < image.width * 0.82; x++) {
+      const offset = (y * image.width + x) * 4
+      const { data } = image
+      if (data[offset] === 255 && data[offset + 1] === 0 && data[offset + 2] === 255) colors.add('text')
+      if (data[offset] === 0 && data[offset + 1] === 255 && data[offset + 2] === 255) colors.add('outline')
+    }
+  }
+  expect(colors).toEqual(new Set(['text', 'outline']))
+
+  const projectFile = await content(await downloadFile(page, 'Save project'))
+  expect((JSON.parse(projectFile.toString()) as Project).labels).toEqual([label])
+  await page.getByRole('button', { name: 'Delete label' }).click()
+  await expect.poll(async () => (await saved(page)).labels).toEqual([])
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(async () => (await saved(page)).labels).toEqual([label])
+  await page.reload()
+  await page.getByRole('tab', { name: 'Labels' }).click()
+  await page.getByLabel('Map label', { exact: true }).selectOption(label.id)
+  await expect(page.getByLabel('Label text', { exact: true })).toHaveValue(label.text)
+})
+
 test('edits geographic routes and stops, changes the frame, and restores a JSON project', async ({ page }) => {
   await open(page)
   await page.getByLabel('Paper size').selectOption('A5')

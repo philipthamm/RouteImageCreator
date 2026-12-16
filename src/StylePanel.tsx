@@ -1,11 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Eraser, Map as MapIcon, MapPin, Route, Sheet, Trash2 } from 'lucide-react'
-import { maxMm, minMm, pixels, presets, styles, type Paper, type Project } from './project'
+import { Eraser, Map as MapIcon, MapPin, Route, Sheet, Trash2, Type } from 'lucide-react'
+import { labelFonts, maxLabelLength, maxLabelSize, maxMm, minLabelSize, minMm, pixels, presets, styles, type MapLabel, type Paper, type Project } from './project'
 
 interface Props {
   project: Project
   selected: string | null
   erasing: boolean
+  labeling: boolean
   onPaper: (paper: Paper) => void
   onNoInfoContainer: (enabled: boolean) => void
   onDownloadCredits: () => void
@@ -16,6 +17,9 @@ interface Props {
   onStopStyle: (style: Project['stopStyle']) => void
   onClearRoute: () => void
   onDeleteStop: () => void
+  onSelectLabel: (id: string) => void
+  onEditLabel: (id: string, changes: Partial<Omit<MapLabel, 'id' | 'coordinate'>>) => void
+  onDeleteLabel: () => void
 }
 
 const routeColors = [
@@ -36,6 +40,7 @@ const tabs = [
   { id: 'map', title: 'Map', icon: MapIcon },
   { id: 'route', title: 'Route', icon: Route },
   { id: 'stops', title: 'Stops', icon: MapPin },
+  { id: 'labels', title: 'Labels', icon: Type },
 ] as const
 
 type Tab = (typeof tabs)[number]['id']
@@ -72,7 +77,7 @@ function Range({ label, value, min, max, suffix = '', onChange }: {
   return <label className="range-field">
     <span>{label}</span>
     <output aria-hidden="true">{value}{suffix}</output>
-    <input type="range" min={min} max={max} value={value} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
+    <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
   </label>
 }
 
@@ -99,18 +104,20 @@ function Dimension({ label, value, onChange }: { label: string; value: number; o
 }
 
 export function StylePanel({
-  project, selected, erasing, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
-  onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onDeleteStop,
+  project, selected, erasing, labeling, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
+  onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onDeleteStop, onSelectLabel, onEditLabel, onDeleteLabel,
 }: Props) {
   const [active, setActive] = useState<Tab>('paper')
   const prefix = useId()
   const content = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (labeling) setActive('labels') }, [labeling])
   useLayoutEffect(() => { content.current?.scrollTo(0, 0) }, [active])
   const panel = { active, prefix }
   const { paper, map, routeStyle, stopStyle } = project
   const resolution = pixels(paper)
   const landscape = paper.widthMm >= paper.heightMm
   const selectedStop = project.stops.findIndex((stop) => stop.id === selected)
+  const label = project.labels.find((item) => item.id === selected)
 
   function setPreset(preset: Paper['preset']) {
     if (preset === 'custom') {
@@ -224,6 +231,51 @@ export function StylePanel({
           Numbering
         </label>
         {selectedStop >= 0 && <button className="subtle-button" type="button" onClick={onDeleteStop}><Trash2 size={15} /> Delete stop {selectedStop + 1}</button>}
+      </Panel>
+
+      <Panel tab="labels" {...panel}>
+        {project.labels.length > 0 && <div className="label-field">
+          <label htmlFor={`${prefix}-label-picker`}>Map label</label>
+          <select id={`${prefix}-label-picker`} value={label?.id ?? ''} onChange={(event) => onSelectLabel(event.currentTarget.value)}>
+            <option value="" disabled>Select a label</option>
+            {project.labels.map((item) => <option key={item.id} value={item.id}>{item.text.trim() || 'Untitled label'}</option>)}
+          </select>
+        </div>}
+        {label ? <>
+          <label className="label-field">
+            Label text
+            <input type="text" maxLength={maxLabelLength} value={label.text}
+              onChange={(event) => onEditLabel(label.id, { text: event.currentTarget.value })} />
+          </label>
+          <div className="label-field">
+            <label htmlFor={`${prefix}-label-font`}>Font</label>
+            <select id={`${prefix}-label-font`} value={label.font} onChange={(event) => onEditLabel(label.id, { font: event.currentTarget.value as MapLabel['font'] })}>
+              {Object.entries(labelFonts).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </select>
+          </div>
+          <Range label="Label size" value={label.size} min={minLabelSize} max={maxLabelSize}
+            onChange={(size) => onEditLabel(label.id, { size })} />
+          <div className="color-row">
+            <span>Text color</span>
+            <label className="color-picker" style={{ backgroundColor: label.color }}>
+              <span className="sr-only">Label text color</span>
+              <input type="color" value={label.color} onChange={(event) => onEditLabel(label.id, { color: event.currentTarget.value })} />
+            </label>
+          </div>
+          <label className="checkbox-field">
+            <input type="checkbox" checked={label.outline} onChange={(event) => onEditLabel(label.id, { outline: event.currentTarget.checked })} />
+            Text outline
+          </label>
+          {label.outline && <div className="color-row">
+            <span>Outline color</span>
+            <label className="color-picker" style={{ backgroundColor: label.outlineColor }}>
+              <span className="sr-only">Label outline color</span>
+              <input type="color" value={label.outlineColor}
+                onChange={(event) => onEditLabel(label.id, { outlineColor: event.currentTarget.value })} />
+            </label>
+          </div>}
+          <button className="subtle-button" type="button" onClick={onDeleteLabel}><Trash2 size={15} /> Delete label</button>
+        </> : <p className="label-help">Use the Text tool to place a label on the map.</p>}
       </Panel>
     </div>
   </aside>

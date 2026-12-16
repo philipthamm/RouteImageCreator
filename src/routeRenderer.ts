@@ -1,7 +1,7 @@
 import type { Map } from 'maplibre-gl'
 import { sampleDots, visibleRuns, type Point } from './geometry'
 import type { Size } from './printFrame'
-import { nearestLongitude, type Coordinate, type Project } from './project'
+import { nearestLongitude, type Coordinate, type MapLabel, type Project } from './project'
 
 export function projectRoute(map: Map, coordinates: Coordinate[]) {
   // All points use the same world offset, preserving crossings at ±180°.
@@ -50,15 +50,27 @@ function drawRoute(context: CanvasRenderingContext2D, points: Point[], style: Pr
   }
 }
 
-export function stopPositions(map: Map, coordinate: Coordinate, size: Size, radius: number) {
+export function markerPositions(map: Map, coordinate: Coordinate, size: Size, margin: number) {
   const [lng, lat] = coordinate
   const p = map.project([nearestLongitude(lng, map.getCenter().lng), lat])
   const world = 512 * 2 ** map.getZoom()
   const positions = []
-  for (let x = p.x + Math.ceil((-radius - p.x) / world) * world; x <= size.width + radius; x += world) {
+  for (let x = p.x + Math.ceil((-margin - p.x) / world) * world; x <= size.width + margin; x += world) {
     positions.push({ x, y: p.y })
   }
   return positions
+}
+
+const fontFamilies: Record<MapLabel['font'], string> = { sans: 'system-ui, sans-serif', serif: 'serif', mono: 'monospace' }
+
+export function labelBounds(context: CanvasRenderingContext2D, label: MapLabel) {
+  const font = `600 ${label.size}px ${fontFamilies[label.font]}`
+  context.save()
+  context.font = font
+  const width = Math.max(label.size / 2, context.measureText(label.text).width)
+  context.restore()
+  const outlineWidth = label.outline ? Math.max(2, label.size / 8) : 0
+  return { font, width: width + outlineWidth, height: label.size * 1.2 + outlineWidth, outlineWidth }
 }
 
 function contrast(color: string) {
@@ -113,9 +125,38 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
   context.save()
   project.stops.forEach((stop, index) => {
     const coordinate = options.dragging?.id === stop.id ? options.dragging.coordinate : stop.coordinate
-    for (const point of stopPositions(map, coordinate, size, project.stopStyle.size / 2 + 5)) {
+    for (const point of markerPositions(map, coordinate, size, project.stopStyle.size / 2 + 5)) {
       drawStop(context, point, project.stopStyle, index, stop.id === options.selected)
     }
   })
+  context.restore()
+
+  context.save()
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.lineJoin = 'round'
+  for (const label of project.labels) {
+    const selected = label.id === options.selected
+    if (!selected && !label.text.trim()) continue
+    const coordinate = options.dragging?.id === label.id ? options.dragging.coordinate : label.coordinate
+    const bounds = labelBounds(context, label)
+    context.font = bounds.font
+    for (const point of markerPositions(map, coordinate, size, bounds.width / 2 + 5)) {
+      if (selected) {
+        context.strokeStyle = '#125e57'
+        context.lineWidth = 1.5
+        context.setLineDash([4, 3])
+        context.strokeRect(point.x - bounds.width / 2 - 4, point.y - bounds.height / 2 - 3, bounds.width + 8, bounds.height + 6)
+        context.setLineDash([])
+      }
+      if (bounds.outlineWidth) {
+        context.lineWidth = bounds.outlineWidth
+        context.strokeStyle = label.outlineColor
+        context.strokeText(label.text, point.x, point.y)
+      }
+      context.fillStyle = label.color
+      context.fillText(label.text, point.x, point.y)
+    }
+  }
   context.restore()
 }

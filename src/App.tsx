@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Check, Download, FileDown, FolderOpen, Hand, MapPin, Pencil, Redo2, Route, Undo2, X } from 'lucide-react'
+import { Check, Download, FileDown, FolderOpen, Hand, MapPin, Pencil, Redo2, Route, Type, Undo2, X } from 'lucide-react'
 import { drawAttribution, mapCredits, sources } from './attribution'
 import { download } from './download'
 import { exportPng } from './exportService'
 import { MapView, type MapController } from './MapView'
 import { designSize } from './printFrame'
-import { maxProjectBytes, maxRouteLongitude, maxRoutePoints, maxRoutes, maxStops, parseProject, type Camera, type Coordinate, type Project, type Tool } from './project'
+import { defaultLabelStyle, maxLabels, maxProjectBytes, maxRouteLongitude, maxRoutePoints, maxRoutes, maxStops, parseProject, type Camera, type Coordinate, type MapLabel, type Project, type Tool } from './project'
 import { useProject } from './projectStore'
 import { drawOverlay } from './routeRenderer'
 import { StylePanel } from './StylePanel'
@@ -14,6 +14,7 @@ const tools = [
   { id: 'pan', title: 'Pan map', label: 'Pan', icon: Hand },
   { id: 'draw', title: 'Draw route', label: 'Draw', icon: Pencil },
   { id: 'stop', title: 'Add stop', label: 'Stop', icon: MapPin },
+  { id: 'label', title: 'Add text label', label: 'Text', icon: Type },
 ] as const
 
 const hints = {
@@ -21,6 +22,7 @@ const hints = {
   draw: 'Drag to draw. Two fingers or Shift-drag to pan.',
   erase: 'Drag across the route to erase. Two fingers or Shift-drag to pan.',
   stop: 'Tap to add, drag to move. Two fingers or Shift-drag to pan.',
+  label: 'Tap to add text, or drag an existing label to move it.',
 }
 
 export function App() {
@@ -44,6 +46,12 @@ export function App() {
     setSelected(null)
   }
 
+  function deleteLabel() {
+    if (!selected) return
+    dispatch({ type: 'edit', update: (current) => ({ ...current, labels: current.labels.filter((label) => label.id !== selected) }) })
+    setSelected(null)
+  }
+
   useEffect(() => {
     function keyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]'))) return
@@ -55,9 +63,10 @@ export function App() {
         event.preventDefault()
         dispatch({ type: 'redo' })
         setSelected(null)
-      } else if (tool === 'stop' && selected && (event.key === 'Delete' || event.key === 'Backspace')) {
+      } else if ((tool === 'stop' || tool === 'label') && selected && (event.key === 'Delete' || event.key === 'Backspace')) {
         event.preventDefault()
-        deleteStop()
+        if (tool === 'label') deleteLabel()
+        else deleteStop()
       } else if (event.key === 'Escape') {
         setTool('pan')
         setSelected(null)
@@ -100,6 +109,22 @@ export function App() {
   function moveStop(id: string, coordinate: Coordinate) {
     dispatch({ type: 'edit', update: (current) => ({
       ...current, stops: current.stops.map((stop) => stop.id === id ? { ...stop, coordinate } : stop),
+    }) })
+  }
+
+  function addLabel(coordinate: Coordinate) {
+    if (project.labels.length >= maxLabels) {
+      setNotice({ message: 'This project has reached the label limit.', error: true })
+      return
+    }
+    const label = { ...defaultLabelStyle, id: crypto.randomUUID(), coordinate }
+    dispatch({ type: 'edit', update: (current) => ({ ...current, labels: [...current.labels, label] }) })
+    setSelected(label.id)
+  }
+
+  function updateLabel(id: string, changes: Partial<Omit<MapLabel, 'id'>>) {
+    dispatch({ type: 'edit', update: (current) => ({
+      ...current, labels: current.labels.map((label) => label.id === id ? { ...label, ...changes } : label),
     }) })
   }
 
@@ -153,7 +178,7 @@ export function App() {
 
   const toolbar = <div className="map-toolbar" role="group" aria-label="Map tools">
     {tools.map(({ id, title, label, icon: Icon }) => <button key={id} type="button" title={title} aria-label={title}
-      aria-pressed={tool === id} onClick={() => { setTool(id); if (id !== 'stop') setSelected(null) }}>
+      aria-pressed={tool === id} onClick={() => { if (tool !== id) setSelected(null); setTool(id) }}>
       <Icon size={18} /><span>{label}</span>
     </button>)}
     <span className="toolbar-divider" aria-hidden="true" />
@@ -179,13 +204,14 @@ export function App() {
       <div className="map-column">
         <MapView project={project} tool={tool} selected={selected} controller={controller} toolbar={toolbar}
           onCamera={cameraChanged} onReady={setReady} onRoute={addRoute} onEraseRoutes={applyErasure}
-          onStop={addStop} onMoveStop={moveStop} onSelect={setSelected} />
+          onStop={addStop} onMoveStop={moveStop} onSelect={setSelected}
+          onLabel={addLabel} onMoveLabel={(id, coordinate) => updateLabel(id, { coordinate })} />
         <footer className="map-footer">
           <span className="tool-hint">{hints[tool]}</span>
           <span className="sources">{sources.map(({ title, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{title}</a>)}</span>
         </footer>
       </div>
-      <StylePanel project={project} selected={selected} erasing={tool === 'erase'}
+      <StylePanel project={project} selected={selected} erasing={tool === 'erase'} labeling={tool === 'label'}
         onNoInfoContainer={(noInfoContainer) => dispatch({ type: 'update', update: (current) => ({ ...current, noInfoContainer }) })}
         onDownloadCredits={() => download(new Blob([mapCredits], { type: 'text/plain' }), 'map-credits.txt')}
         onPaper={(paper) => dispatch({ type: 'update', update: (current) => ({ ...current, paper }) })}
@@ -195,7 +221,8 @@ export function App() {
         onToggleEraser={() => { setSelected(null); setTool(tool === 'erase' ? 'draw' : 'erase') }}
         onStopStyle={(stopStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, stopStyle }) })}
         onClearRoute={() => dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [] }) })}
-        onDeleteStop={deleteStop} />
+        onDeleteStop={deleteStop} onDeleteLabel={deleteLabel}
+        onSelectLabel={(id) => { setTool('label'); setSelected(id) }} onEditLabel={updateLabel} />
     </div>
     {!saved && <div className="storage-warning" role="status">Local storage is unavailable in this browser.</div>}
     {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}>

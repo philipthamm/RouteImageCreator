@@ -5,13 +5,15 @@ import { distance, simplify, smooth, type Point } from './geometry'
 import type { Frame, Size } from './printFrame'
 import { maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude, type Coordinate, type Project, type Tool } from './project'
 import { eraseRoutes } from './routeEraser'
-import { drawOverlay, stopPositions } from './routeRenderer'
+import { drawOverlay, labelBounds, markerPositions } from './routeRenderer'
 
 export interface EditCallbacks {
   onRoute: (coordinates: Coordinate[]) => void
   onEraseRoutes: (routes: Project['routes']) => void
   onStop: (coordinate: Coordinate) => void
   onMoveStop: (id: string, coordinate: Coordinate) => void
+  onLabel: (coordinate: Coordinate) => void
+  onMoveLabel: (id: string, coordinate: Coordinate) => void
   onSelect: (id: string | null) => void
 }
 
@@ -31,7 +33,7 @@ interface Props extends EditCallbacks {
 type Gesture =
   | { kind: 'draw'; pointer: number; points: Point[] }
   | { kind: 'erase'; pointer: number; points: Point[] }
-  | { kind: 'stop'; pointer: number; start: Point; id: string | null; moved: boolean; coordinate?: Coordinate }
+  | { kind: 'marker'; target: 'stop' | 'label'; pointer: number; start: Point; offset: Point; id: string | null; moved: boolean; coordinate?: Coordinate }
   | { kind: 'navigate'; pointer: number }
 
 function coordinateAt(map: LibreMap, point: Point, anchor?: number): Coordinate {
@@ -61,10 +63,10 @@ export function RouteEditor(props: Props) {
       context.clearRect(0, 0, size.width, size.height)
       const active = gesture.current
       const draft = active?.kind === 'draw' ? toCoordinates(map, active.points) : undefined
-      const dragging = active?.kind === 'stop' && active.id && active.coordinate
+      const dragging = active?.kind === 'marker' && active.id && active.coordinate
         ? { id: active.id, coordinate: active.coordinate }
         : undefined
-      drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' ? selected : null })
+      drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' || tool === 'label' ? selected : null })
       if (active?.kind === 'erase') {
         const point = active.points[active.points.length - 1]
         context.beginPath()
@@ -118,6 +120,22 @@ export function RouteEditor(props: Props) {
     }
   }
 
+  function labelAt(map: LibreMap, point: Point) {
+    const context = element.current?.getContext('2d')
+    if (!context) return null
+    const padding = 6 / scale
+    for (let i = project.labels.length - 1; i >= 0; i--) {
+      const label = project.labels[i]
+      const bounds = labelBounds(context, label)
+      const halfWidth = bounds.width / 2 + padding
+      const halfHeight = bounds.height / 2 + padding
+      const position = markerPositions(map, label.coordinate, size, halfWidth).find(({ x, y }) =>
+        Math.abs(point.x - x) <= halfWidth && Math.abs(point.y - y) <= halfHeight)
+      if (position) return { id: label.id, offset: { x: position.x - point.x, y: position.y - point.y } }
+    }
+    return null
+  }
+
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (!map || !ready || tool === 'pan') return
     if (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && event.shiftKey))) {
@@ -143,13 +161,19 @@ export function RouteEditor(props: Props) {
     const point = pointAt(event)
     if (tool === 'draw' || tool === 'erase') {
       gesture.current = { kind: tool, pointer: event.pointerId, points: [point] }
+    } else if (tool === 'label') {
+      const hit = labelAt(map, point)
+      props.onSelect(hit?.id ?? null)
+      gesture.current = { kind: 'marker', target: 'label', pointer: event.pointerId, start: point,
+        offset: hit?.offset ?? { x: 0, y: 0 }, id: hit?.id ?? null, moved: false }
     } else {
       const radius = Math.max(12 / scale, project.stopStyle.size / 2 + 5)
       const hit = project.stops.findLast((stop) =>
-        stopPositions(map, stop.coordinate, size, radius).some((position) => distance(position, point) <= radius),
+        markerPositions(map, stop.coordinate, size, radius).some((position) => distance(position, point) <= radius),
       )
       props.onSelect(hit?.id ?? null)
-      gesture.current = { kind: 'stop', pointer: event.pointerId, start: point, id: hit?.id ?? null, moved: false }
+      gesture.current = { kind: 'marker', target: 'stop', pointer: event.pointerId, start: point, offset: { x: 0, y: 0 },
+        id: hit?.id ?? null, moved: false }
     }
     event.currentTarget.setPointerCapture(event.pointerId)
     event.preventDefault()
@@ -173,7 +197,9 @@ export function RouteEditor(props: Props) {
     } else {
       const point = pointAt(event)
       active.moved ||= distance(active.start, point) * scale > 3
-      if (active.moved && active.id) active.coordinate = coordinateAt(map, point)
+      if (active.moved && active.id) {
+        active.coordinate = coordinateAt(map, { x: point.x + active.offset.x, y: point.y + active.offset.y })
+      }
     }
     render.current()
   }
@@ -218,9 +244,13 @@ export function RouteEditor(props: Props) {
       const routes = eraseRoutes(map, project.routes, active.points, eraserRadius + project.routeStyle.size / 2)
       if (routes !== project.routes) props.onEraseRoutes(routes)
     } else if (active.id && active.moved) {
-      props.onMoveStop(active.id, coordinateAt(map, point))
+      const coordinate = coordinateAt(map, { x: point.x + active.offset.x, y: point.y + active.offset.y })
+      if (active.target === 'label') props.onMoveLabel(active.id, coordinate)
+      else props.onMoveStop(active.id, coordinate)
     } else if (!active.id && !active.moved) {
-      props.onStop(coordinateAt(map, point))
+      const coordinate = coordinateAt(map, point)
+      if (active.target === 'label') props.onLabel(coordinate)
+      else props.onStop(coordinate)
     }
     render.current()
   }
