@@ -3,7 +3,7 @@ import { sampleDots, visibleRuns, type Point } from './geometry'
 import type { Size } from './printFrame'
 import { nearestLongitude, type Coordinate, type Project } from './project'
 
-function projectRoute(map: Map, coordinates: Coordinate[]) {
+export function projectRoute(map: Map, coordinates: Coordinate[]) {
   // All points use the same world offset, preserving crossings at ±180°.
   const shift = nearestLongitude(coordinates[0][0], map.getCenter().lng) - coordinates[0][0]
   return coordinates.map(([lng, lat]) => map.project([lng + shift, lat]))

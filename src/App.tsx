@@ -5,7 +5,7 @@ import { download } from './download'
 import { exportPng } from './exportService'
 import { MapView, type MapController } from './MapView'
 import { designSize } from './printFrame'
-import { maxProjectBytes, maxRoutePoints, maxRoutes, maxStops, parseProject, type Camera, type Coordinate, type Tool } from './project'
+import { maxProjectBytes, maxRouteLongitude, maxRoutePoints, maxRoutes, maxStops, parseProject, type Camera, type Coordinate, type Tool } from './project'
 import { useProject } from './projectStore'
 import { drawOverlay } from './routeRenderer'
 import { StylePanel } from './StylePanel'
@@ -19,6 +19,7 @@ const tools = [
 const hints = {
   pan: 'Position the map inside the print frame',
   draw: 'Drag to draw. Two fingers or Shift-drag to pan.',
+  erase: 'Drag across the route to erase. Two fingers or Shift-drag to pan.',
   stop: 'Tap to add, drag to move. Two fingers or Shift-drag to pan.',
 }
 
@@ -74,6 +75,16 @@ export function App() {
     }
     const route = { id: crypto.randomUUID(), coordinates }
     dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [...current.routes, route] }) })
+  }
+
+  function applyErasure(routes: Project['routes']) {
+    const points = routes.reduce((sum, route) => sum + route.coordinates.length, 0)
+    const exceedsLongitudeRange = routes.some((route) => route.coordinates.some(([lng]) => Math.abs(lng) > maxRouteLongitude))
+    if (routes.length > maxRoutes || points > maxRoutePoints || exceedsLongitudeRange) {
+      setNotice({ message: 'This cut would exceed the route limits for this project.', error: true })
+      return
+    }
+    dispatch({ type: 'edit', update: (current) => ({ ...current, routes }) })
   }
 
   function addStop(coordinate: Coordinate) {
@@ -167,18 +178,20 @@ export function App() {
     <div className="editor-body">
       <div className="map-column">
         <MapView project={project} tool={tool} selected={selected} controller={controller} toolbar={toolbar}
-          onCamera={cameraChanged} onReady={setReady} onRoute={addRoute} onStop={addStop} onMoveStop={moveStop} onSelect={setSelected} />
+          onCamera={cameraChanged} onReady={setReady} onRoute={addRoute} onEraseRoutes={applyErasure}
+          onStop={addStop} onMoveStop={moveStop} onSelect={setSelected} />
         <footer className="map-footer">
           <span className="tool-hint">{hints[tool]}</span>
           <span className="sources">{sources.map(({ title, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{title}</a>)}</span>
         </footer>
       </div>
-      <StylePanel project={project} selected={selected}
+      <StylePanel project={project} selected={selected} erasing={tool === 'erase'}
         onNoInfoContainer={(noInfoContainer) => dispatch({ type: 'update', update: (current) => ({ ...current, noInfoContainer }) })}
         onDownloadCredits={() => download(new Blob([mapCredits], { type: 'text/plain' }), 'map-credits.txt')}
         onPaper={(paper) => dispatch({ type: 'update', update: (current) => ({ ...current, paper }) })}
         onMapStyle={(styleId) => dispatch({ type: 'update', update: (current) => ({ ...current, map: { ...current.map, styleId } }) })}
         onRouteStyle={(routeStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, routeStyle }) })}
+        onToggleEraser={() => { setSelected(null); setTool(tool === 'erase' ? 'draw' : 'erase') }}
         onStopStyle={(stopStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, stopStyle }) })}
         onClearRoute={() => dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [] }) })}
         onDeleteStop={deleteStop} />

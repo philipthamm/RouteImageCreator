@@ -4,10 +4,12 @@ import { drawAttribution } from './attribution'
 import { distance, simplify, smooth, type Point } from './geometry'
 import type { Frame, Size } from './printFrame'
 import { maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude, type Coordinate, type Project, type Tool } from './project'
+import { eraseRoutes } from './routeEraser'
 import { drawOverlay, stopPositions } from './routeRenderer'
 
 export interface EditCallbacks {
   onRoute: (coordinates: Coordinate[]) => void
+  onEraseRoutes: (routes: Project['routes']) => void
   onStop: (coordinate: Coordinate) => void
   onMoveStop: (id: string, coordinate: Coordinate) => void
   onSelect: (id: string | null) => void
@@ -28,6 +30,7 @@ interface Props extends EditCallbacks {
 
 type Gesture =
   | { kind: 'draw'; pointer: number; points: Point[] }
+  | { kind: 'erase'; pointer: number; points: Point[] }
   | { kind: 'stop'; pointer: number; start: Point; id: string | null; moved: boolean; coordinate?: Coordinate }
   | { kind: 'navigate'; pointer: number }
 
@@ -47,6 +50,7 @@ export function RouteEditor(props: Props) {
   const ratio = Math.min(3, (window.devicePixelRatio || 1) * scale)
   const width = Math.max(1, Math.round(size.width * ratio))
   const height = Math.max(1, Math.round(size.height * ratio))
+  const eraserRadius = 14 / scale
 
   useLayoutEffect(() => {
     const canvas = element.current
@@ -61,6 +65,16 @@ export function RouteEditor(props: Props) {
         ? { id: active.id, coordinate: active.coordinate }
         : undefined
       drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' ? selected : null })
+      if (active?.kind === 'erase') {
+        const point = active.points[active.points.length - 1]
+        context.beginPath()
+        context.arc(point.x, point.y, eraserRadius, 0, Math.PI * 2)
+        context.fillStyle = '#ffffff73'
+        context.fill()
+        context.strokeStyle = '#153731'
+        context.lineWidth = 1.5 / scale
+        context.stroke()
+      }
       if (!project.noInfoContainer) {
         context.save()
         context.translate(printFrame.x, printFrame.y)
@@ -72,17 +86,21 @@ export function RouteEditor(props: Props) {
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw() })
     }
+    const cameraMoved = () => {
+      if (gesture.current?.kind === 'erase') gesture.current = null
+      schedule()
+    }
     render.current = schedule
-    map.on('move', schedule)
+    map.on('move', cameraMoved)
     map.on('resize', schedule)
     draw()
     return () => {
       cancelAnimationFrame(frame)
-      map.off('move', schedule)
+      map.off('move', cameraMoved)
       map.off('resize', schedule)
       render.current = () => {}
     }
-  }, [map, size, width, height, project, selected, tool, printFrame])
+  }, [map, size, width, height, project, selected, tool, printFrame, eraserRadius, scale])
 
   useLayoutEffect(() => {
     gesture.current = null
@@ -123,8 +141,8 @@ export function RouteEditor(props: Props) {
     }
     if (!event.isPrimary || pinching.current || gesture.current) return
     const point = pointAt(event)
-    if (tool === 'draw') {
-      gesture.current = { kind: 'draw', pointer: event.pointerId, points: [point] }
+    if (tool === 'draw' || tool === 'erase') {
+      gesture.current = { kind: tool, pointer: event.pointerId, points: [point] }
     } else {
       const radius = Math.max(12 / scale, project.stopStyle.size / 2 + 5)
       const hit = project.stops.findLast((stop) =>
@@ -144,12 +162,13 @@ export function RouteEditor(props: Props) {
       props.onNavigate({ x: event.clientX, y: event.clientY }, 1)
       return
     }
-    if (active.kind === 'draw') {
+    if (active.kind === 'draw' || active.kind === 'erase') {
       const samples = event.nativeEvent.getCoalescedEvents?.()
       for (const sample of samples?.length ? samples : [event]) {
         const point = pointAt(sample)
         if (active.points.length >= 5_000) break
-        if (distance(active.points[active.points.length - 1], point) >= 1.8) active.points.push(point)
+        const step = active.kind === 'erase' ? 1 / scale : 1.8
+        if (distance(active.points[active.points.length - 1], point) >= step) active.points.push(point)
       }
     } else {
       const point = pointAt(event)
@@ -194,6 +213,10 @@ export function RouteEditor(props: Props) {
         const result = toCoordinates(map, smoothed.length <= maxRoutePoints ? smoothed : cleaned)
         props.onRoute(result)
       }
+    } else if (active.kind === 'erase') {
+      if (distance(active.points[active.points.length - 1], point) > 0) active.points.push(point)
+      const routes = eraseRoutes(map, project.routes, active.points, eraserRadius + project.routeStyle.size / 2)
+      if (routes !== project.routes) props.onEraseRoutes(routes)
     } else if (active.id && active.moved) {
       props.onMoveStop(active.id, coordinateAt(map, point))
     } else if (!active.id && !active.moved) {
