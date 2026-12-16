@@ -1,7 +1,7 @@
 import { MercatorCoordinate } from 'maplibre-gl'
 import type { Point } from './geometry'
 import type { Size } from './printFrame'
-import { wrapLongitude, type Camera } from './project'
+import type { Camera } from './project'
 
 export interface Inspection {
   x: number
@@ -22,8 +22,8 @@ export function zoomInspection(view: Inspection, anchor: Point, factor: number, 
   if (scale === 1) return fullView
   const ratio = scale / view.scale
   return {
-    x: Math.max(1 - scale, Math.min(0, anchor.x - (anchor.x - view.x) * ratio)),
-    y: Math.max(1 - scale, Math.min(0, anchor.y - (anchor.y - view.y) * ratio)),
+    x: anchor.x - (anchor.x - view.x) * ratio,
+    y: anchor.y - (anchor.y - view.y) * ratio,
     scale,
   }
 }
@@ -35,5 +35,5 @@ export function inspectionCamera(camera: Camera, size: Size, view: Inspection): 
   const x = center.x + ((0.5 - view.x) / view.scale - 0.5) * size.width / world
   const y = center.y + ((0.5 - view.y) / view.scale - 0.5) * size.height / world
   const { lng, lat } = new MercatorCoordinate(x, Math.max(0, Math.min(1, y))).toLngLat()
-  return { center: [wrapLongitude(lng), lat], zoom: Math.min(maxInspectionZoom, camera.zoom + Math.log2(view.scale)) }
+  return { center: [lng, lat], zoom: Math.min(maxInspectionZoom, camera.zoom + Math.log2(view.scale)) }
 }

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type PointerEvent, type TouchEvent } from 'rea
 import type { Map as LibreMap } from 'maplibre-gl'
 import { drawAttribution } from './attribution'
 import { distance, simplify, smooth, type Point } from './geometry'
-import type { Size } from './printFrame'
+import type { Frame, Size } from './printFrame'
 import { maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude, type Coordinate, type Project, type Tool } from './project'
 import { drawOverlay, stopPositions } from './routeRenderer'
 
@@ -16,6 +16,7 @@ export interface EditCallbacks {
 interface Props extends EditCallbacks {
   map: LibreMap | null
   size: Size
+  frame: Frame
   scale: number
   project: Project
   selected: string | null
@@ -35,14 +36,14 @@ function coordinateAt(map: LibreMap, point: Point, anchor?: number): Coordinate 
 }
 
 export function RouteEditor(props: Props) {
-  const { map, size, scale, project, selected, tool, ready } = props
+  const { map, size, frame: printFrame, scale, project, selected, tool, ready } = props
   const element = useRef<HTMLCanvasElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Set<number>())
   const pinching = useRef(false)
   const pinchDistance = useRef<number | null>(null)
   const render = useRef<() => void>(() => {})
-  const ratio = Math.min(3, Math.max(0.5, (window.devicePixelRatio || 1) * scale))
+  const ratio = Math.min(3, (window.devicePixelRatio || 1) * scale)
   const width = Math.max(1, Math.round(size.width * ratio))
   const height = Math.max(1, Math.round(size.height * ratio))
 
@@ -59,7 +60,12 @@ export function RouteEditor(props: Props) {
         ? { id: active.id, coordinate: active.coordinate }
         : undefined
       drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' ? selected : null })
-      if (!project.noInfoContainer) drawAttribution(context, size)
+      if (!project.noInfoContainer) {
+        context.save()
+        context.translate(printFrame.x, printFrame.y)
+        drawAttribution(context, printFrame)
+        context.restore()
+      }
     }
     let frame = 0
     const schedule = () => {
@@ -75,7 +81,7 @@ export function RouteEditor(props: Props) {
       map.off('resize', schedule)
       render.current = () => {}
     }
-  }, [map, size, width, height, project, selected, tool])
+  }, [map, size, width, height, project, selected, tool, printFrame])
 
   useLayoutEffect(() => {
     gesture.current = null

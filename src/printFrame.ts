@@ -1,6 +1,7 @@
 import type { Paper } from './project'
 
 export interface Size { width: number; height: number }
+export interface Frame extends Size { x: number; y: number }
 
 const designSide = 864
 

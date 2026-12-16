@@ -111,31 +111,34 @@ a:hover { text-decoration: underline; }
   min-height: 0;
   background: var(--workspace);
 }
-.surrounding-map, .print-map, .route-overlay {
+.map-surface { position: absolute; top: 0; left: 0; transform-origin: top left; }
+.workspace-map, .route-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.surrounding-map { background: #d8e1da; }
-.mode-pan .surrounding-map .maplibregl-canvas-container { cursor: grab; }
-.mode-pan .surrounding-map .maplibregl-canvas-container:active { cursor: grabbing; }
+.workspace-map { background: #d8e1da; }
+.mode-pan .workspace-map .maplibregl-canvas-container { cursor: grab; }
+.mode-pan .workspace-map .maplibregl-canvas-container:active { cursor: grabbing; }
+.print-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #20202066;
+  backdrop-filter: grayscale(1);
+  clip-path: polygon(evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--frame-left) var(--frame-top), var(--frame-left) var(--frame-bottom),
+    var(--frame-right) var(--frame-bottom), var(--frame-right) var(--frame-top),
+    var(--frame-left) var(--frame-top)
+  );
+}
 .paper-frame {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
   outline: 1px solid #f5fff3;
-  box-shadow: 0 0 0 250vmax #12322eb5;
   pointer-events: none;
 }
-.paper-content {
-  position: absolute;
-  overflow: hidden;
-  transform-origin: top left;
-  background: #e8eee8;
-}
-.print-map { pointer-events: none; }
 .route-overlay { touch-action: none; pointer-events: none; }
 .route-overlay.tool-draw, .route-overlay.tool-stop { pointer-events: auto; cursor: crosshair; }
 .frame-corner { position: absolute; width: 11px; height: 11px; border: 0 solid #fff; }
