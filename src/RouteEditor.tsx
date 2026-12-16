@@ -25,7 +25,7 @@ interface Props extends EditCallbacks {
   size: Size
   frame: Frame
   scale: number
-  labelScale: number
+  frameScale: number
   project: Project
   selected: string | null
   tool: Tool
@@ -46,7 +46,7 @@ function coordinateAt(map: LibreMap, point: Point, anchor?: number): Coordinate 
 }
 
 export function RouteEditor(props: Props) {
-  const { map, size, frame: printFrame, scale, labelScale, project, selected, tool, ready } = props
+  const { map, size, frame: printFrame, scale, frameScale, project, selected, tool, ready } = props
   const element = useRef<HTMLCanvasElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const [inline, setInline] = useState<{ label: MapLabel; longitude: number } | null>(null)
@@ -81,7 +81,7 @@ export function RouteEditor(props: Props) {
       const dragging = active?.kind === 'marker' && active.id && active.coordinate
         ? { id: active.id, coordinate: active.coordinate }
         : undefined
-      drawOverlay(context, map, project, size, { draft, dragging, labelScale, draftLabel: inline?.label,
+      drawOverlay(context, map, project, size, { draft, dragging, frameScale, draftLabel: inline?.label,
         selected: !inline && (tool === 'stop' || tool === 'label') ? selected : null })
       if (active?.kind === 'erase') {
         const point = active.points[active.points.length - 1]
@@ -118,7 +118,7 @@ export function RouteEditor(props: Props) {
       map.off('resize', schedule)
       render.current = () => {}
     }
-  }, [map, size, width, height, project, selected, tool, printFrame, eraserRadius, scale, labelScale, inline])
+  }, [map, size, width, height, project, selected, tool, printFrame, eraserRadius, scale, frameScale, inline])
 
   useLayoutEffect(() => {
     if (!map || !ready || tool !== 'pan') return
@@ -154,7 +154,7 @@ export function RouteEditor(props: Props) {
     const padding = 6 / scale
     for (let i = project.labels.length - 1; i >= 0; i--) {
       const label = project.labels[i]
-      const bounds = labelBounds(context, label, labelScale)
+      const bounds = labelBounds(context, label, frameScale)
       const halfWidth = bounds.width / 2 + padding
       const halfHeight = bounds.height / 2 + padding
       const position = markerPositions(map, label.coordinate, size, halfWidth).find(({ x, y }) =>
@@ -223,7 +223,7 @@ export function RouteEditor(props: Props) {
         offset: hit ? { x: hit.position.x - point.x, y: hit.position.y - point.y } : { x: 0, y: 0 },
         id: hit?.label.id ?? null, moved: false }
     } else {
-      const radius = Math.max(12 / scale, project.stopStyle.size / 2 + 5)
+      const radius = Math.max(12 / scale, (project.stopStyle.size / 2 + 5) * frameScale)
       const hit = project.stops.findLast((stop) =>
         markerPositions(map, stop.coordinate, size, radius).some((position) => distance(position, point) <= radius),
       )
@@ -327,7 +327,7 @@ export function RouteEditor(props: Props) {
   }
 
   const context = inline && element.current?.getContext('2d')
-  const bounds = inline && context ? labelBounds(context, inline.label, labelScale) : null
+  const bounds = inline && context ? labelBounds(context, inline.label, frameScale) : null
   const inlinePosition = inline && map?.project([nearestLongitude(inline.label.coordinate[0], inline.longitude), inline.label.coordinate[1]])
 
   return <><canvas

@@ -16,7 +16,8 @@ interface Props {
   onToggleEraser: () => void
   onStopStyle: (style: Project['stopStyle']) => void
   onClearRoute: () => void
-  onDeleteStop: () => void
+  onSelectStop: (id: string) => void
+  onDeleteStop: (id: string) => void
   onSelectLabel: (id: string) => void
   onEditLabel: (id: string, changes: Partial<Omit<MapLabel, 'id' | 'coordinate'>>) => void
   onDeleteLabel: () => void
@@ -105,7 +106,7 @@ function Dimension({ label, value, onChange }: { label: string; value: number; o
 
 export function StylePanel({
   project, selected, erasing, labeling, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
-  onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onDeleteStop, onSelectLabel, onEditLabel, onDeleteLabel,
+  onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onSelectStop, onDeleteStop, onSelectLabel, onEditLabel, onDeleteLabel,
 }: Props) {
   const [active, setActive] = useState<Tab>('paper')
   const prefix = useId()
@@ -117,6 +118,7 @@ export function StylePanel({
   const resolution = pixels(paper)
   const landscape = paper.widthMm >= paper.heightMm
   const selectedStop = project.stops.findIndex((stop) => stop.id === selected)
+  const stop = project.stops[selectedStop]
   const label = project.labels.find((item) => item.id === selected)
 
   function setPreset(preset: Paper['preset']) {
@@ -230,7 +232,14 @@ export function StylePanel({
           <input type="checkbox" checked={stopStyle.numbered} onChange={(event) => onStopStyle({ ...stopStyle, numbered: event.currentTarget.checked })} />
           Numbering
         </label>
-        {selectedStop >= 0 && <button className="subtle-button" type="button" onClick={onDeleteStop}><Trash2 size={15} /> Delete stop {selectedStop + 1}</button>}
+        {project.stops.length > 0 && <div className="label-field">
+          <label htmlFor={`${prefix}-stop-picker`}>Map stop</label>
+          <select id={`${prefix}-stop-picker`} value={stop?.id ?? ''} onChange={(event) => onSelectStop(event.currentTarget.value)}>
+            <option value="" disabled>Select a stop</option>
+            {project.stops.map((item, index) => <option key={item.id} value={item.id}>Stop {index + 1}</option>)}
+          </select>
+        </div>}
+        {stop && <button className="subtle-button" type="button" onClick={() => onDeleteStop(stop.id)}><Trash2 size={15} /> Delete stop {selectedStop + 1}</button>}
       </Panel>
 
       <Panel tab="labels" {...panel}>

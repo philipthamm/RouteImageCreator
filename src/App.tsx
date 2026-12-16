@@ -40,10 +40,9 @@ export function App() {
     dispatch({ type: 'update', update: (current) => ({ ...current, map: { ...current.map, ...camera } }) })
   }
 
-  function deleteStop() {
-    if (!selected) return
-    dispatch({ type: 'edit', update: (current) => ({ ...current, stops: current.stops.filter((stop) => stop.id !== selected) }) })
-    setSelected(null)
+  function deleteStop(id: string) {
+    dispatch({ type: 'edit', update: (current) => ({ ...current, stops: current.stops.filter((stop) => stop.id !== id) }) })
+    setSelected((current) => current === id ? null : current)
   }
 
   function deleteLabel() {
@@ -66,7 +65,7 @@ export function App() {
       } else if ((tool === 'stop' || tool === 'label') && selected && (event.key === 'Delete' || event.key === 'Backspace')) {
         event.preventDefault()
         if (tool === 'label') deleteLabel()
-        else deleteStop()
+        else deleteStop(selected)
       } else if (event.key === 'Escape') {
         setTool('pan')
         setSelected(null)
@@ -227,7 +226,7 @@ export function App() {
         onToggleEraser={() => { setSelected(null); setTool(tool === 'erase' ? 'draw' : 'erase') }}
         onStopStyle={(stopStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, stopStyle }) })}
         onClearRoute={() => dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [] }) })}
-        onDeleteStop={deleteStop} onDeleteLabel={deleteLabel}
+        onSelectStop={(id) => { setSelected(id); setTool('stop') }} onDeleteStop={deleteStop} onDeleteLabel={deleteLabel}
         onSelectLabel={selectLabel} onEditLabel={updateLabel} />
     </div>
     {!saved && <div className="storage-warning" role="status">Local storage is unavailable in this browser.</div>}
