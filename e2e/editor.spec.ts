@@ -397,12 +397,12 @@ test.describe('mobile editing', () => {
     await page.getByRole('button', { name: 'Reset editing view' }).tap()
     await page.getByRole('button', { name: 'Draw route' }).tap()
 
-    // Start the pinch in the gray map above the print area.
-    await moveFingers([0.73, 0.93], [0.705, 0.955], 0.09)
+    // Start the pinch in the gray map to the right of the toolbar.
+    await moveFingers([0.81, 0.97], [0.79, 0.99], 0.09)
     await expect.poll(async () => Number(await frame.getAttribute('data-editing-zoom'))).toBeCloseTo(1.25)
     const expanded = (await frame.boundingBox())!
     expect(expanded.width / originalFrame.width).toBeCloseTo(1.25)
-    const anchorX = bounds.x + 0.83 * bounds.width
+    const anchorX = bounds.x + 0.89 * bounds.width
     const anchorY = bounds.y + 0.09 * bounds.height
     expect(Math.abs(expanded.x - (anchorX + (originalFrame.x - anchorX) * 1.25))).toBeLessThan(1)
     expect(Math.abs(expanded.y - (anchorY + (originalFrame.y - anchorY) * 1.25))).toBeLessThan(1)
