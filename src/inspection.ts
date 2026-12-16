@@ -16,13 +16,14 @@ export function inspectionLimit(zoom: number) {
   return Math.min(8, 2 ** (maxInspectionZoom - zoom))
 }
 
-export function zoomInspection(view: Inspection, from: Point, to: Point, factor: number, limit: number): Inspection {
+export function zoomInspection(view: Inspection, anchor: Point, factor: number, limit: number): Inspection {
   const scale = Math.max(1, Math.min(limit, view.scale * factor))
+  if (scale === view.scale) return view
   if (scale === 1) return fullView
   const ratio = scale / view.scale
   return {
-    x: Math.max(1 - scale, Math.min(0, to.x - (from.x - view.x) * ratio)),
-    y: Math.max(1 - scale, Math.min(0, to.y - (from.y - view.y) * ratio)),
+    x: Math.max(1 - scale, Math.min(0, anchor.x - (anchor.x - view.x) * ratio)),
+    y: Math.max(1 - scale, Math.min(0, anchor.y - (anchor.y - view.y) * ratio)),
     scale,
   }
 }

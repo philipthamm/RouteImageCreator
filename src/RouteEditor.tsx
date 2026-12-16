@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, type PointerEvent, type TouchEvent } from 'react'
 import type { Map as LibreMap } from 'maplibre-gl'
 import { drawAttribution } from './attribution'
 import { distance, simplify, smooth, type Point } from './geometry'
@@ -21,7 +21,8 @@ interface Props extends EditCallbacks {
   selected: string | null
   tool: Tool
   ready: boolean
-  onPinch: (from: Point, to: Point, factor: number) => void
+  onPinchStart: (anchor: Point) => void
+  onPinch: (factor: number) => void
 }
 
 type Gesture =
@@ -37,8 +38,9 @@ export function RouteEditor(props: Props) {
   const { map, size, scale, project, selected, tool, ready } = props
   const element = useRef<HTMLCanvasElement>(null)
   const gesture = useRef<Gesture | null>(null)
-  const touches = useRef(new Map<number, Point>())
+  const touches = useRef(new Set<number>())
   const pinching = useRef(false)
+  const pinchDistance = useRef<number | null>(null)
   const render = useRef<() => void>(() => {})
   const ratio = Math.min(3, Math.max(0.5, (window.devicePixelRatio || 1) * scale))
   const width = Math.max(1, Math.round(size.width * ratio))
@@ -79,6 +81,7 @@ export function RouteEditor(props: Props) {
     gesture.current = null
     touches.current.clear()
     pinching.current = false
+    pinchDistance.current = null
     render.current()
   }, [map, size, tool, ready])
 
@@ -93,7 +96,7 @@ export function RouteEditor(props: Props) {
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (!map || !ready || tool === 'pan' || event.button !== 0) return
     if (event.pointerType === 'touch') {
-      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      touches.current.add(event.pointerId)
       event.currentTarget.setPointerCapture(event.pointerId)
       if (touches.current.size >= 2) {
         pinching.current = true
@@ -119,12 +122,6 @@ export function RouteEditor(props: Props) {
   }
 
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
-    if (touches.current.has(event.pointerId)) {
-      const before = pinchPosition(touches.current)
-      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      const after = pinchPosition(touches.current)
-      if (before && after) props.onPinch(before.center, after.center, Math.max(1, after.distance) / Math.max(1, before.distance))
-    }
     const active = gesture.current
     if (!map || !active || active.pointer !== event.pointerId) return
     if (active.kind === 'draw') {
@@ -142,8 +139,24 @@ export function RouteEditor(props: Props) {
     render.current()
   }
 
+  function touchStart(event: TouchEvent<HTMLCanvasElement>) {
+    pinchDistance.current = null
+    if (!ready || tool === 'pan' || event.targetTouches.length !== 2) return
+    const [first, second] = touchPoints(event)
+    pinchDistance.current = Math.max(1, distance(first, second))
+    props.onPinchStart({ x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 })
+  }
+
+  function touchMove(event: TouchEvent<HTMLCanvasElement>) {
+    if (pinchDistance.current === null || event.targetTouches.length !== 2) return
+    const [first, second] = touchPoints(event)
+    // Only the distance changes the zoom. Moving both fingers together leaves the view in place.
+    props.onPinch(Math.max(1, distance(first, second)) / pinchDistance.current)
+  }
+
   function endTouch(event: PointerEvent<HTMLCanvasElement>) {
     touches.current.delete(event.pointerId)
+    if (touches.current.size < 2) pinchDistance.current = null
     if (!touches.current.size) pinching.current = false
   }
 
@@ -188,6 +201,8 @@ export function RouteEditor(props: Props) {
     onPointerUp={pointerUp}
     onPointerCancel={pointerCancel}
     onLostPointerCapture={pointerCancel}
+    onTouchStart={touchStart}
+    onTouchMove={touchMove}
   />
 }
 
@@ -197,11 +212,8 @@ function toCoordinates(map: LibreMap, points: Point[]) {
   return coordinates
 }
 
-function pinchPosition(touches: Map<number, Point>) {
-  if (touches.size < 2) return
-  const [first, second] = touches.values()
-  return {
-    center: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
-    distance: distance(first, second),
-  }
+function touchPoints({ targetTouches }: TouchEvent<HTMLCanvasElement>) {
+  const first = targetTouches[0]
+  const second = targetTouches[1]
+  return [{ x: first.clientX, y: first.clientY }, { x: second.clientX, y: second.clientY }] as const
 }

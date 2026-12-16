@@ -120,7 +120,6 @@ a:hover { text-decoration: underline; }
 .surrounding-map { background: #d8e1da; }
 .mode-pan .surrounding-map .maplibregl-canvas-container { cursor: grab; }
 .mode-pan .surrounding-map .maplibregl-canvas-container:active { cursor: grabbing; }
-.mode-draw .surrounding-map .maplibregl-canvas-container, .mode-stop .surrounding-map .maplibregl-canvas-container { cursor: default; }
 .paper-frame {
   position: absolute;
   top: 50%;
@@ -283,10 +282,13 @@ a:hover { text-decoration: underline; }
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.editing-zoom {
+.frame-lock {
   position: absolute;
   bottom: 14px;
   left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   padding: 5px 8px;
   border: 1px solid #d5e0d5;
   border-radius: 6px;
@@ -419,7 +421,7 @@ a:hover { text-decoration: underline; }
   .map-stage { height: clamp(165px, 44dvh, 560px); }
   .settings { border-left: 0; }
   .settings-tabs button { min-height: 39px; }
-  .editing-zoom { bottom: 8px; left: 10px; }
+  .frame-lock { bottom: 8px; left: 10px; }
   .map-footer { padding-inline: 10px; }
   .color-row { flex-wrap: wrap; }
   .brand { gap: 7px; }
