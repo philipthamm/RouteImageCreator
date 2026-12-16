@@ -1,22 +1,48 @@
 # RouteImageCreator
 
-A static editor for photo book travel maps. Draw routes and stops over OpenStreetMap maps and export the print area as a high-resolution PNG.
+Make a travel map for a photo book, print, or trip journal. Draw your route, mark stops, add text, and download the finished map as a high-resolution PNG.
 
-[Open the editor](https://philipthamm.github.io/RouteImageCreator/)
+**[Open RouteImageCreator](https://philipthamm.github.io/RouteImageCreator/)**
 
-## Editor
+![RouteImageCreator on desktop with an annotated Alpine road trip and the Paper settings beside the print frame](docs/screenshots/desktop-editor.png)
 
-1. Set the paper size, orientation and resolution in **Paper**. Choose a style in **Map**. Clear **Show map labels** to hide map text, including city names, in the editor and PNG export.
-2. **Navigate** is selected when the editor opens. Drag or zoom to explore the map while keeping the print frame locked. Use **Frame** to set the area that will appear in the export.
-3. Use **Draw** to sketch the route and **Stop** to add markers. Each stroke is saved as a separate segment. Drag a stop to move it, or select it in **Stops** to delete it. In **Route**, select **Route eraser** and drag across the part to remove. Use **Undo** to restore an erased section.
-4. In **Draw** or **Stop**, drag with two fingers, hold **Shift** while dragging, or drag with the middle mouse button to move the map. Pinch, scroll, or use the zoom buttons to zoom. The frame stays attached to the same geographic area. The area inside stays in color and the surrounding map is shaded gray. Select **Frame** or **Reset editing view** to see the full print frame again. The PNG and project file use the locked print area.
-5. Use **Export PNG** to download the picture. **Save project** downloads the settings and coordinates as JSON. **Open project** restores them. The browser also saves the current project locally.
+## Make your first map
 
-Use **Text** and click the map to type at the cursor. Double-click an existing label to edit it in place. Press **Enter** to save, **Shift+Enter** for a new line, or **Escape** to cancel. Drag a label with the **Text** tool to move it. Use **Labels** to set its font, size, color, and outline. Labels scale with the print frame while you zoom and keep their chosen size in the exported PNG.
+1. **Pick a paper size.** In **Paper**, choose a format and orientation. For a photo book, match the space available on your page.
+2. **Set the area to export.** Select **Frame**, then drag or zoom the map until the area you want fits inside the white border.
+3. **Draw your trip.** Select **Draw** and drag along your route. Use **Stop** to place markers and **Text** to add names or notes.
+4. **Download the map.** Select **Export PNG**. Use **Save project** to keep an editable backup you can reopen later with **Open project**.
 
-New labels use the style of the last edited label. Use **Copy label** and **Paste label** in **Labels** to duplicate a label with its formatting. In the **Text** tool, use **Ctrl+C** and **Ctrl+V**, or **Command+C** and **Command+V** on macOS, with focus outside the text fields.
+## Explore without changing the export
 
-## Development
+**Navigate** is selected when the editor opens. Drag or zoom to explore while the print frame stays tied to the same geographic area. The area inside the frame stays in color and the surrounding map is shaded gray. **Reset editing view** brings the whole frame back into view. Select **Frame** when you want to change the area that will appear in the PNG.
+
+On a phone, use two fingers to pan or pinch while drawing or placing markers. On a computer, use the scroll wheel to zoom and **Shift+drag** or the middle mouse button to pan in an editing tool.
+
+<img src="docs/screenshots/mobile-editor.png" width="360" alt="RouteImageCreator on a phone, zoomed in with the print frame locked and an individual stop selected in the Stops tab">
+
+## Edit routes, stops, and text
+
+| To change | What to do |
+| --- | --- |
+| Route | Open **Route** to change the line style, width, or color. Enable **Route eraser** and drag across the part you want to remove. |
+| Stops | Drag a stop with the **Stop** tool to move it. To delete one, pick it in **Stops** and select **Delete stop**. You can also change the marker size, color, and numbering in this tab. |
+| Text | Tap or click with **Text** and type directly on the map. Double-click or double-tap an existing label to edit it. Use **Enter** to save, **Shift+Enter** for a new line, and **Escape** to cancel. |
+| Text formatting | Change the font, size, color, and outline in **Labels**. New labels inherit the last edited style. Use **Copy label** and **Paste label** to duplicate a formatted label. With the **Text** tool active and focus outside a text field, you can also use **Ctrl+C** and **Ctrl+V** or **Command+C** and **Command+V** on macOS. |
+| Place names on the base map | Open **Map** to choose a map style. Clear **Show map labels** to hide the base map’s place names and other labels. Your own text labels remain visible. |
+
+Use **Undo** and **Redo** in the toolbar to step through changes to routes, stops, and labels.
+
+## Export and save your work
+
+- **Export PNG** renders the selected print area with the map, route, stops, text, and DPI metadata. A4 landscape is **3508 × 2480 px** at 300 dpi or **7016 × 4961 px** at 600 dpi. The available export size depends on your browser and device.
+- **Save project** downloads a JSON copy of the editable map. The editor also saves your current project in this browser. Use the JSON file to back it up or open it on another device.
+- **Map credits** appear on the PNG by default. If your photo-book layout has a separate place for credits, **No info Container** in **Paper** removes the credit block from the image. Use **Download map credits** to add the credits to your layout. Keep the inline credits on a standalone published PNG. [OpenStreetMap attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) · [OpenMapTiles attribution](https://openmaptiles.org/docs/terminology/attribution/)
+
+The editor loads map data and styles from OpenFreeMap. Your project edits and PNG export are processed in your browser. [OpenFreeMap terms](https://openfreemap.org/tos/)
+
+<details>
+<summary>Local development</summary>
 
 Use Node.js 24, npm, and a browser with WebGL 2.
 
@@ -29,24 +55,16 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser tests use local map fixtures. An additional test loads real OpenFreeMap tiles and compares the print preview to the exported PNG.
+The browser tests use local map fixtures by default. To run the live OpenFreeMap check, use:
 
 ```sh
 ROUTE_TEST_LIVE=1 npm run test:e2e -g 'real OpenFreeMap'
 ```
 
-GitHub Actions runs Vitest, a production build, and Playwright for pull requests. Ready pull requests from this repository are squash-merged into `main` after CI passes. GitHub Pages publishes the tested build from `main`. To deploy to another static host, publish the contents of `dist/`.
+GitHub Actions runs the unit tests, production build, and browser tests for pull requests. Ready pull requests from this repository are squash-merged into `main` after CI passes. GitHub Pages publishes the tested build. To deploy to another static host, publish the contents of `dist/`.
 
-## Print export
+</details>
 
-MapLibre renders the saved print area at the requested pixel dimensions. The PNG includes the map, routes, stops, and DPI metadata. A4 landscape is 3508 × 2480 pixels at 300 dpi and 7016 × 4961 pixels at 600 dpi.
+## License
 
-Custom side lengths range from 10 to 1000 mm. The export limit depends on the GPU, browser, and resolution. The editor caps the render buffer at 72 megapixels and reports when the selected resolution exceeds the available limits. JPEG and a topographic style are optional future additions.
-
-## Map data and licenses
-
-The application code is under the MIT license. The production build includes bundled dependency notices in `THIRD_PARTY_LICENSES.txt`. [MIT license](LICENSE)
-
-The editor loads Positron, Liberty, and Bright styles, map tiles, and fonts from OpenFreeMap. The browser keeps project data and performs the image export locally. [OpenFreeMap styles](https://github.com/hyperknot/openfreemap-styles) · [OpenFreeMap terms](https://openfreemap.org/tos/)
-
-The editor credits OpenStreetMap contributors (ODbL), OpenMapTiles, and OpenFreeMap on the page and in the default PNG. **No info Container** in **Paper** exports the map without the on-image credit block. Use **Download map credits** to place the credits alongside the map when publishing it in a layout, including the printed credit URL for a photo book. Keep the default inline credits for a standalone published PNG. [OpenStreetMap attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) · [OpenMapTiles attribution](https://openmaptiles.org/docs/terminology/attribution/)
+The application code is available under the [MIT license](LICENSE). The production build includes dependency notices in `THIRD_PARTY_LICENSES.txt`.
