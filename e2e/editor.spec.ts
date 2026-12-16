@@ -378,6 +378,7 @@ test.describe('mobile editing', () => {
     const workspace = page.getByTestId('map-workspace')
     const bounds = (await workspace.boundingBox())!
     const originalPng = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
+    await page.getByRole('button', { name: 'Draw route' }).tap()
     await expect(page.getByText('Print frame locked', { exact: true })).toBeVisible()
 
     const client = await page.context().newCDPSession(page)
@@ -389,15 +390,6 @@ test.describe('mobile editing', () => {
       await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touchPoints(to) })
       await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
-
-    await moveFingers([0.45], [0.55], 0.55)
-    expect((await frame.boundingBox())!.x - originalFrame.x).toBeCloseTo(bounds.width * 0.1, 0)
-    expect((await saved(page)).map).toEqual(original)
-    expect((await saved(page)).stops).toHaveLength(0)
-    await page.getByRole('button', { name: 'Reset editing view' }).tap()
-    await expect.poll(() => frame.boundingBox()).toEqual(originalFrame)
-    await page.getByRole('button', { name: 'Draw route' }).tap()
-    await expect(page.getByRole('button', { name: 'Draw route' })).toHaveAttribute('aria-pressed', 'true')
 
     // Start the pinch in the gray map to the right of the toolbar.
     await moveFingers([0.81, 0.97], [0.79, 0.99], 0.09)
@@ -468,6 +460,13 @@ test.describe('mobile editing', () => {
     expect((await saved(page)).map).toEqual(original)
     await page.getByRole('button', { name: 'Zoom in' }).tap()
     await expect.poll(async () => (await saved(page)).map.zoom).toBeGreaterThan(original.zoom)
+
+    await page.getByRole('button', { name: 'Navigate map' }).tap()
+    await expect(frame).toHaveAttribute('data-frame-locked', 'true')
+    const locked = await saved(page)
+    await moveFingers([0.45], [0.55], 0.55)
+    await expect.poll(async () => (await frame.boundingBox())!.x - originalFrame.x).toBeCloseTo(bounds.width * 0.1, 0)
+    expect(await saved(page)).toEqual(locked)
 
     await page.setViewportSize({ width: 720, height: 360 })
     await expect(tabs).toBeInViewport()
