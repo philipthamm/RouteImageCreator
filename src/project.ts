@@ -19,12 +19,13 @@ export const maxZoom = 22
 export const minMm = 10
 export const maxMm = 1000
 export const maxRoutePoints = 20_000
+export const maxRouteLongitude = 3600
 export const maxRoutes = 500
 export const maxStops = 500
 export const maxProjectBytes = 4 * 1024 * 1024
 
 const latitude = z.number().min(-maxLatitude).max(maxLatitude)
-const coordinate = z.tuple([z.number().min(-3600).max(3600), latitude])
+const coordinate = z.tuple([z.number().min(-maxRouteLongitude).max(maxRouteLongitude), latitude])
 const center = z.tuple([z.number().min(-180).max(180), latitude])
 const id = z.string().min(1).max(100)
 const color = z.string().regex(/^#[0-9a-f]{6}$/i)
@@ -75,7 +76,7 @@ export type Paper = Project['paper']
 export type Geometry = z.infer<typeof geometry>
 export type Coordinate = Project['map']['center']
 export type Camera = Pick<Project['map'], 'center' | 'zoom'>
-export type Tool = 'pan' | 'draw' | 'stop'
+export type Tool = 'pan' | 'draw' | 'erase' | 'stop'
 
 export const defaultProject: Project = {
   version: 1,

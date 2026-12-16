@@ -90,7 +90,8 @@ a:hover { text-decoration: underline; }
   background: #faf3ef;
   color: #8f3528;
 }
-.subtle-button:hover { background: #f2e3dc; }
+.subtle-button:hover, .subtle-button[aria-pressed="true"] { background: #f2e3dc; }
+.subtle-button[aria-pressed="true"] { border-color: #ad5144; }
 
 .editor-body {
   display: grid;
@@ -140,7 +141,7 @@ a:hover { text-decoration: underline; }
   pointer-events: none;
 }
 .route-overlay { touch-action: none; pointer-events: none; }
-.route-overlay.tool-draw, .route-overlay.tool-stop { pointer-events: auto; cursor: crosshair; }
+.route-overlay.tool-draw, .route-overlay.tool-erase, .route-overlay.tool-stop { pointer-events: auto; cursor: crosshair; }
 .frame-corner { position: absolute; width: 11px; height: 11px; border: 0 solid #fff; }
 .frame-corner.top-left { top: -1px; left: -1px; border-top-width: 3px; border-left-width: 3px; }
 .frame-corner.top-right { top: -1px; right: -1px; border-top-width: 3px; border-right-width: 3px; }

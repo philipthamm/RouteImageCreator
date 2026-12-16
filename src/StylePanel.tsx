@@ -1,16 +1,18 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Map as MapIcon, MapPin, Route, Sheet, Trash2 } from 'lucide-react'
+import { Eraser, Map as MapIcon, MapPin, Route, Sheet, Trash2 } from 'lucide-react'
 import { maxMm, minMm, pixels, presets, styles, type Paper, type Project } from './project'
 
 interface Props {
   project: Project
   selected: string | null
+  erasing: boolean
   onPaper: (paper: Paper) => void
   onNoInfoContainer: (enabled: boolean) => void
   onDownloadCredits: () => void
   onMapStyle: (style: Project['map']['styleId']) => void
   onMapLabels: (showLabels: boolean) => void
   onRouteStyle: (style: Project['routeStyle']) => void
+  onToggleEraser: () => void
   onStopStyle: (style: Project['stopStyle']) => void
   onClearRoute: () => void
   onDeleteStop: () => void
@@ -97,8 +99,8 @@ function Dimension({ label, value, onChange }: { label: string; value: number; o
 }
 
 export function StylePanel({
-  project, selected, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
-  onRouteStyle, onStopStyle, onClearRoute, onDeleteStop,
+  project, selected, erasing, onPaper, onNoInfoContainer, onDownloadCredits, onMapStyle, onMapLabels,
+  onRouteStyle, onToggleEraser, onStopStyle, onClearRoute, onDeleteStop,
 }: Props) {
   const [active, setActive] = useState<Tab>('paper')
   const prefix = useId()
@@ -179,6 +181,9 @@ export function StylePanel({
       </Panel>
 
       <Panel tab="route" {...panel}>
+        <button className="subtle-button" type="button" aria-pressed={erasing} onClick={onToggleEraser}>
+          <Eraser size={15} /> Route eraser
+        </button>
         <Choices legend="Route pattern" choices={Object.entries(patterns) as [keyof typeof patterns, string][]}
           value={routeStyle.pattern} onChange={(pattern) => onRouteStyle({ ...routeStyle, pattern })} />
         <div className="color-row">

@@ -4,7 +4,7 @@ export function distance(a: Point, b: Point) {
   return Math.hypot(b.x - a.x, b.y - a.y)
 }
 
-function interpolate(a: Point, b: Point, fraction: number): Point {
+export function interpolate(a: Point, b: Point, fraction: number): Point {
   return { x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction }
 }
 
@@ -63,7 +63,7 @@ export function smooth(points: Point[]) {
 
 interface Bounds { left: number; top: number; right: number; bottom: number }
 
-function clipSegment(a: Point, b: Point, bounds: Bounds) {
+export function clipSegment(a: Point, b: Point, bounds: Bounds) {
   const dx = b.x - a.x
   const dy = b.y - a.y
   let enter = 0
