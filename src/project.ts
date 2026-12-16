@@ -90,8 +90,8 @@ export type Camera = Pick<Project['map'], 'center' | 'zoom'>
 export type Tool = 'pan' | 'draw' | 'erase' | 'stop' | 'label'
 
 export const defaultLabelStyle = {
-  text: 'Label', color: '#182724', font: 'sans', size: 28, outline: true, outlineColor: '#ffffff',
-} satisfies Omit<MapLabel, 'id' | 'coordinate'>
+  color: '#182724', font: 'sans', size: 28, outline: true, outlineColor: '#ffffff',
+} satisfies Omit<MapLabel, 'id' | 'coordinate' | 'text'>
 
 export const defaultProject: Project = {
   version: 1,

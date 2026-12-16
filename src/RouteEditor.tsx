@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, type PointerEvent, type TouchEvent } from 'react'
-import type { Map as LibreMap } from 'maplibre-gl'
+import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
+import type { Map as LibreMap, MapMouseEvent } from 'maplibre-gl'
 import { drawAttribution } from './attribution'
 import { distance, simplify, smooth, type Point } from './geometry'
 import type { Frame, Size } from './printFrame'
-import { maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude, type Coordinate, type Project, type Tool } from './project'
+import { defaultLabelStyle, maxLabelLength, maxLatitude, maxRoutePoints, nearestLongitude, wrapLongitude,
+  type Coordinate, type MapLabel, type Project, type Tool } from './project'
 import { eraseRoutes } from './routeEraser'
 import { drawOverlay, labelBounds, markerPositions } from './routeRenderer'
 
@@ -12,8 +13,10 @@ export interface EditCallbacks {
   onEraseRoutes: (routes: Project['routes']) => void
   onStop: (coordinate: Coordinate) => void
   onMoveStop: (id: string, coordinate: Coordinate) => void
-  onLabel: (coordinate: Coordinate) => void
+  onLabel: (coordinate: Coordinate, text: string) => void
   onMoveLabel: (id: string, coordinate: Coordinate) => void
+  onEditLabelText: (id: string, text: string) => void
+  onActivateLabel: (id: string) => void
   onSelect: (id: string | null) => void
 }
 
@@ -22,6 +25,7 @@ interface Props extends EditCallbacks {
   size: Size
   frame: Frame
   scale: number
+  labelScale: number
   project: Project
   selected: string | null
   tool: Tool
@@ -42,8 +46,12 @@ function coordinateAt(map: LibreMap, point: Point, anchor?: number): Coordinate 
 }
 
 export function RouteEditor(props: Props) {
-  const { map, size, frame: printFrame, scale, project, selected, tool, ready } = props
+  const { map, size, frame: printFrame, scale, labelScale, project, selected, tool, ready } = props
   const element = useRef<HTMLCanvasElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [inline, setInline] = useState<{ label: MapLabel; longitude: number } | null>(null)
+  const editingOpen = useRef(false)
+  const lastTap = useRef<{ id: string; time: number } | null>(null)
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Set<number>())
   const pinching = useRef(false)
@@ -53,6 +61,13 @@ export function RouteEditor(props: Props) {
   const width = Math.max(1, Math.round(size.width * ratio))
   const height = Math.max(1, Math.round(size.height * ratio))
   const eraserRadius = 14 / scale
+
+  const inlineId = inline?.label.id
+  useLayoutEffect(() => {
+    if (inlineId === undefined) return
+    input.current?.focus({ preventScroll: true })
+    input.current?.select()
+  }, [inlineId])
 
   useLayoutEffect(() => {
     const canvas = element.current
@@ -66,7 +81,8 @@ export function RouteEditor(props: Props) {
       const dragging = active?.kind === 'marker' && active.id && active.coordinate
         ? { id: active.id, coordinate: active.coordinate }
         : undefined
-      drawOverlay(context, map, project, size, { draft, dragging, selected: tool === 'stop' || tool === 'label' ? selected : null })
+      drawOverlay(context, map, project, size, { draft, dragging, labelScale, draftLabel: inline?.label,
+        selected: !inline && (tool === 'stop' || tool === 'label') ? selected : null })
       if (active?.kind === 'erase') {
         const point = active.points[active.points.length - 1]
         context.beginPath()
@@ -102,7 +118,19 @@ export function RouteEditor(props: Props) {
       map.off('resize', schedule)
       render.current = () => {}
     }
-  }, [map, size, width, height, project, selected, tool, printFrame, eraserRadius, scale])
+  }, [map, size, width, height, project, selected, tool, printFrame, eraserRadius, scale, labelScale, inline])
+
+  useLayoutEffect(() => {
+    if (!map || !ready || tool !== 'pan') return
+    const editFromPan = (event: MapMouseEvent) => {
+      const hit = labelAt(map, event.point)
+      if (!hit) return
+      event.preventDefault()
+      beginInline(map, hit.position, hit.label)
+    }
+    map.on('dblclick', editFromPan)
+    return () => { map.off('dblclick', editFromPan) }
+  })
 
   useLayoutEffect(() => {
     gesture.current = null
@@ -126,14 +154,37 @@ export function RouteEditor(props: Props) {
     const padding = 6 / scale
     for (let i = project.labels.length - 1; i >= 0; i--) {
       const label = project.labels[i]
-      const bounds = labelBounds(context, label)
+      const bounds = labelBounds(context, label, labelScale)
       const halfWidth = bounds.width / 2 + padding
       const halfHeight = bounds.height / 2 + padding
       const position = markerPositions(map, label.coordinate, size, halfWidth).find(({ x, y }) =>
         Math.abs(point.x - x) <= halfWidth && Math.abs(point.y - y) <= halfHeight)
-      if (position) return { id: label.id, offset: { x: position.x - point.x, y: position.y - point.y } }
+      if (position) return { label, position }
     }
     return null
+  }
+
+  function beginInline(map: LibreMap, point: Point, label?: MapLabel) {
+    editingOpen.current = true
+    const longitude = map.unproject([point.x, point.y]).lng
+    setInline({ label: label ?? { ...defaultLabelStyle, id: '', coordinate: coordinateAt(map, point), text: '' }, longitude })
+    if (label) props.onActivateLabel(label.id)
+  }
+
+  function finishInline(apply: boolean) {
+    if (!inline || !editingOpen.current) return
+    editingOpen.current = false
+    const text = (input.current?.value ?? inline.label.text).trimEnd()
+    setInline(null)
+    if (!apply || !text.trim() || text === project.labels.find((label) => label.id === inline.label.id)?.text) return
+    if (inline.label.id) props.onEditLabelText(inline.label.id, text)
+    else props.onLabel(inline.label.coordinate, text)
+  }
+
+  function doubleClick(event: MouseEvent<HTMLCanvasElement>) {
+    if (!map || !ready || tool !== 'label' || editingOpen.current) return
+    const hit = labelAt(map, pointAt(event))
+    if (hit) beginInline(map, hit.position, hit.label)
   }
 
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
@@ -147,6 +198,10 @@ export function RouteEditor(props: Props) {
       return
     }
     if (event.button !== 0) return
+    if (editingOpen.current) {
+      finishInline(true)
+      return
+    }
     if (event.pointerType === 'touch') {
       touches.current.add(event.pointerId)
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -163,9 +218,10 @@ export function RouteEditor(props: Props) {
       gesture.current = { kind: tool, pointer: event.pointerId, points: [point] }
     } else if (tool === 'label') {
       const hit = labelAt(map, point)
-      props.onSelect(hit?.id ?? null)
+      props.onSelect(hit?.label.id ?? null)
       gesture.current = { kind: 'marker', target: 'label', pointer: event.pointerId, start: point,
-        offset: hit?.offset ?? { x: 0, y: 0 }, id: hit?.id ?? null, moved: false }
+        offset: hit ? { x: hit.position.x - point.x, y: hit.position.y - point.y } : { x: 0, y: 0 },
+        id: hit?.label.id ?? null, moved: false }
     } else {
       const radius = Math.max(12 / scale, project.stopStyle.size / 2 + 5)
       const hit = project.stops.findLast((stop) =>
@@ -248,9 +304,17 @@ export function RouteEditor(props: Props) {
       if (active.target === 'label') props.onMoveLabel(active.id, coordinate)
       else props.onMoveStop(active.id, coordinate)
     } else if (!active.id && !active.moved) {
-      const coordinate = coordinateAt(map, point)
-      if (active.target === 'label') props.onLabel(coordinate)
-      else props.onStop(coordinate)
+      if (active.target === 'label') beginInline(map, point)
+      else props.onStop(coordinateAt(map, point))
+    } else if (active.id && active.target === 'label' && event.pointerType === 'touch') {
+      const prior = lastTap.current
+      if (prior?.id === active.id && event.timeStamp - prior.time < 400) {
+        const hit = labelAt(map, point)
+        if (hit) beginInline(map, hit.position, hit.label)
+        lastTap.current = null
+      } else {
+        lastTap.current = { id: active.id, time: event.timeStamp }
+      }
     }
     render.current()
   }
@@ -262,7 +326,11 @@ export function RouteEditor(props: Props) {
     render.current()
   }
 
-  return <canvas
+  const context = inline && element.current?.getContext('2d')
+  const bounds = inline && context ? labelBounds(context, inline.label, labelScale) : null
+  const inlinePosition = inline && map?.project([nearestLongitude(inline.label.coordinate[0], inline.longitude), inline.label.coordinate[1]])
+
+  return <><canvas
     ref={element}
     className={`route-overlay tool-${tool}`}
     aria-hidden="true"
@@ -276,7 +344,27 @@ export function RouteEditor(props: Props) {
     onLostPointerCapture={pointerCancel}
     onTouchStart={touchStart}
     onTouchMove={touchMove}
+    onDoubleClick={doubleClick}
   />
+    {inline && bounds && inlinePosition && <textarea ref={input} className="inline-map-text" aria-label="Map text"
+      wrap="off" spellCheck={false} maxLength={maxLabelLength} value={inline.label.text}
+      style={{ left: inlinePosition.x, top: inlinePosition.y, fontFamily: bounds.fontFamily, fontSize: bounds.fontSize,
+        lineHeight: `${bounds.lineHeight}px`,
+        width: Math.ceil(Math.max(80 / scale, bounds.width + 4)), height: bounds.lineHeight * bounds.lines.length }}
+      onChange={(event) => {
+        const text = event.currentTarget.value
+        setInline({ ...inline, label: { ...inline.label, text } })
+      }}
+      onBlur={() => finishInline(true)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) {
+          event.preventDefault()
+          event.stopPropagation()
+          finishInline(event.key === 'Enter')
+        }
+      }} />}
+  </>
 }
 
 function toCoordinates(map: LibreMap, points: Point[]) {

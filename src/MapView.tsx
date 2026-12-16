@@ -303,6 +303,7 @@ export function MapView(props: Props) {
       }}>
         <div ref={mapElement} className="workspace-map" inert={editing} />
         <RouteEditor {...props} map={map} size={workspace} frame={printFrame} scale={scale} project={project}
+          labelScale={printFrame.width / design.width}
           selected={selected} tool={tool} ready={loaded} onNavigateStart={startNavigation} onNavigate={navigate} />
       </div>
       <div className="print-shade" style={shade} aria-hidden="true" />

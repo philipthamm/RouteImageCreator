@@ -22,7 +22,7 @@ const hints = {
   draw: 'Drag to draw. Two fingers or Shift-drag to pan.',
   erase: 'Drag across the route to erase. Two fingers or Shift-drag to pan.',
   stop: 'Tap to add, drag to move. Two fingers or Shift-drag to pan.',
-  label: 'Tap to add text, or drag an existing label to move it.',
+  label: 'Tap to type. Double-click to edit. Drag to move.',
 }
 
 export function App() {
@@ -112,12 +112,12 @@ export function App() {
     }) })
   }
 
-  function addLabel(coordinate: Coordinate) {
+  function addLabel(coordinate: Coordinate, text: string) {
     if (project.labels.length >= maxLabels) {
       setNotice({ message: 'This project has reached the label limit.', error: true })
       return
     }
-    const label = { ...defaultLabelStyle, id: crypto.randomUUID(), coordinate }
+    const label = { ...defaultLabelStyle, id: crypto.randomUUID(), coordinate, text }
     dispatch({ type: 'edit', update: (current) => ({ ...current, labels: [...current.labels, label] }) })
     setSelected(label.id)
   }
@@ -126,6 +126,11 @@ export function App() {
     dispatch({ type: 'edit', update: (current) => ({
       ...current, labels: current.labels.map((label) => label.id === id ? { ...label, ...changes } : label),
     }) })
+  }
+
+  function selectLabel(id: string) {
+    setTool('label')
+    setSelected(id)
   }
 
   function snapshot() {
@@ -205,7 +210,8 @@ export function App() {
         <MapView project={project} tool={tool} selected={selected} controller={controller} toolbar={toolbar}
           onCamera={cameraChanged} onReady={setReady} onRoute={addRoute} onEraseRoutes={applyErasure}
           onStop={addStop} onMoveStop={moveStop} onSelect={setSelected}
-          onLabel={addLabel} onMoveLabel={(id, coordinate) => updateLabel(id, { coordinate })} />
+          onLabel={addLabel} onMoveLabel={(id, coordinate) => updateLabel(id, { coordinate })}
+          onEditLabelText={(id, text) => updateLabel(id, { text })} onActivateLabel={selectLabel} />
         <footer className="map-footer">
           <span className="tool-hint">{hints[tool]}</span>
           <span className="sources">{sources.map(({ title, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{title}</a>)}</span>
@@ -222,7 +228,7 @@ export function App() {
         onStopStyle={(stopStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, stopStyle }) })}
         onClearRoute={() => dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [] }) })}
         onDeleteStop={deleteStop} onDeleteLabel={deleteLabel}
-        onSelectLabel={(id) => { setTool('label'); setSelected(id) }} onEditLabel={updateLabel} />
+        onSelectLabel={selectLabel} onEditLabel={updateLabel} />
     </div>
     {!saved && <div className="storage-warning" role="status">Local storage is unavailable in this browser.</div>}
     {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}>

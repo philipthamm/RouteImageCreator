@@ -82,18 +82,51 @@ test('places, styles, moves and exports custom map text', async ({ page }) => {
   const start = await framePoint(page, 0.4, 0.42)
   await page.mouse.click(start.x, start.y)
   await expect(page.getByRole('tabpanel', { name: 'Labels' })).toBeVisible()
-  await page.getByLabel('Label text', { exact: true }).fill('Trail summit')
+  const inlineText = page.getByRole('textbox', { name: 'Map text', exact: true })
+  await expect(inlineText).toBeFocused()
+  await inlineText.fill('Trail summit')
+  await inlineText.press('Enter')
+  await page.mouse.dblclick(start.x, start.y)
+  await expect(inlineText).toBeFocused()
+  await inlineText.fill('Trail summit\nViewpoint')
+  await inlineText.press('Enter')
   await page.getByLabel('Font', { exact: true }).selectOption('serif')
   await page.getByRole('slider', { name: /^Label size/ }).press('End')
   await page.getByLabel('Label text color', { exact: true }).fill('#ff00ff')
   await page.getByLabel('Label outline color', { exact: true }).fill('#00ffff')
   await expect.poll(async () => (await saved(page)).labels[0]).toMatchObject({
-    text: 'Trail summit', font: 'serif', size: 72, color: '#ff00ff', outline: true, outlineColor: '#00ffff',
+    text: 'Trail summit\nViewpoint', font: 'serif', size: 72, color: '#ff00ff', outline: true, outlineColor: '#00ffff',
   })
   const before = (await saved(page)).labels[0]
   await stroke(page, [[0.4, 0.42], [0.58, 0.56]])
   await expect.poll(async () => (await saved(page)).labels[0].coordinate).not.toEqual(before.coordinate)
   const label = (await saved(page)).labels[0]
+  await page.getByRole('button', { name: 'Pan map' }).click()
+  const moved = await framePoint(page, 0.58, 0.56)
+  await page.mouse.dblclick(moved.x, moved.y)
+  await expect(inlineText).toBeFocused()
+  await inlineText.fill('Discard this change')
+  await inlineText.press('Escape')
+  await expect(page.getByLabel('Label text', { exact: true })).toHaveValue(label.text)
+
+  const inkHeight = () => page.getByTestId('route-overlay').evaluate((element: HTMLCanvasElement) => {
+    const { width, height } = element
+    const { data } = element.getContext('2d')!.getImageData(0, 0, width, height)
+    let first = height
+    let last = -1
+    for (let offset = 0; offset < data.length; offset += 4) {
+      if (data[offset] !== 255 || data[offset + 1] !== 0 || data[offset + 2] !== 255 || data[offset + 3] !== 255) continue
+      const row = Math.floor(offset / (width * 4))
+      first = Math.min(row, first)
+      last = row
+    }
+    return Math.max(0, last - first + 1)
+  })
+  const baseHeight = await inkHeight()
+  expect(baseHeight).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect.poll(inkHeight).toBeGreaterThan(baseHeight * 1.8)
+  expect(await inkHeight()).toBeLessThan(baseHeight * 2.2)
 
   const image = PNG.sync.read(await content(await downloadFile(page, 'Export PNG')))
   const colors = new Set<string>()

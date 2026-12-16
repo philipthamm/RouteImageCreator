@@ -63,14 +63,19 @@ export function markerPositions(map: Map, coordinate: Coordinate, size: Size, ma
 
 const fontFamilies: Record<MapLabel['font'], string> = { sans: 'system-ui, sans-serif', serif: 'serif', mono: 'monospace' }
 
-export function labelBounds(context: CanvasRenderingContext2D, label: MapLabel) {
-  const font = `600 ${label.size}px ${fontFamilies[label.font]}`
+export function labelBounds(context: CanvasRenderingContext2D, label: MapLabel, scale = 1) {
+  const fontSize = label.size * scale
+  const fontFamily = fontFamilies[label.font]
+  const font = `600 ${fontSize}px ${fontFamily}`
+  const lines = label.text.split(/\r?\n/)
+  const lineHeight = fontSize * 1.2
   context.save()
   context.font = font
-  const width = Math.max(label.size / 2, context.measureText(label.text).width)
+  const width = Math.max(fontSize / 2, ...lines.map((line) => context.measureText(line).width))
   context.restore()
-  const outlineWidth = label.outline ? Math.max(2, label.size / 8) : 0
-  return { font, width: width + outlineWidth, height: label.size * 1.2 + outlineWidth, outlineWidth }
+  const outlineWidth = label.outline ? Math.max(2, label.size / 8) * scale : 0
+  return { font, fontFamily, fontSize, width: width + outlineWidth, height: lines.length * lineHeight + outlineWidth,
+    lineHeight, lines, outlineWidth }
 }
 
 function contrast(color: string) {
@@ -113,6 +118,8 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
   draft?: Coordinate[]
   selected?: string | null
   dragging?: { id: string; coordinate: Coordinate }
+  labelScale?: number
+  draftLabel?: MapLabel
 } = {}) {
   const worldWidth = 512 * 2 ** map.getZoom()
   context.save()
@@ -135,11 +142,13 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.lineJoin = 'round'
-  for (const label of project.labels) {
+  const labels = options.draftLabel && !options.draftLabel.id ? [...project.labels, options.draftLabel] : project.labels
+  for (const original of labels) {
+    const label = options.draftLabel?.id === original.id ? options.draftLabel : original
     const selected = label.id === options.selected
     if (!selected && !label.text.trim()) continue
     const coordinate = options.dragging?.id === label.id ? options.dragging.coordinate : label.coordinate
-    const bounds = labelBounds(context, label)
+    const bounds = labelBounds(context, label, options.labelScale)
     context.font = bounds.font
     for (const point of markerPositions(map, coordinate, size, bounds.width / 2 + 5)) {
       if (selected) {
@@ -149,13 +158,16 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
         context.strokeRect(point.x - bounds.width / 2 - 4, point.y - bounds.height / 2 - 3, bounds.width + 8, bounds.height + 6)
         context.setLineDash([])
       }
-      if (bounds.outlineWidth) {
-        context.lineWidth = bounds.outlineWidth
-        context.strokeStyle = label.outlineColor
-        context.strokeText(label.text, point.x, point.y)
-      }
-      context.fillStyle = label.color
-      context.fillText(label.text, point.x, point.y)
+      bounds.lines.forEach((line, index) => {
+        const y = point.y + (index - (bounds.lines.length - 1) / 2) * bounds.lineHeight
+        if (bounds.outlineWidth) {
+          context.lineWidth = bounds.outlineWidth
+          context.strokeStyle = label.outlineColor
+          context.strokeText(line, point.x, y)
+        }
+        context.fillStyle = label.color
+        context.fillText(line, point.x, y)
+      })
     }
   }
   context.restore()
