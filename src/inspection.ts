@@ -13,7 +13,7 @@ export const fullView: Inspection = { x: 0, y: 0, scale: 1 }
 export const maxInspectionZoom = 24
 
 export function inspectionLimit(zoom: number) {
-  return Math.min(8, 2 ** (maxInspectionZoom - zoom))
+  return Math.min(25, 2 ** (maxInspectionZoom - zoom))
 }
 
 export function navigateInspection(view: Inspection, from: Point, to: Point, factor: number, limit: number): Inspection {
