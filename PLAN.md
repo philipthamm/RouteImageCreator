@@ -220,48 +220,48 @@ Eine separate MapLibre-Instanz mit passender logischer Viewportgröße und erhö
 
 ### Phase 1 – Projektgrundlage und Export-Prototyp
 
-- [ ] React-/TypeScript-/Vite-Projekt initialisieren.
-- [ ] MapLibre GL JS mit OpenFreeMap integrieren.
-- [ ] Lizenzbedingungen, Attribution, CORS und unterstützte Kartenstile überprüfen.
-- [ ] Frühen Machbarkeitstest für echten hochauflösenden PNG-Export durchführen (DIN A4, 300 dpi).
-- [ ] Prüfen, dass ein hochauflösender Export denselben Ausschnitt und vergleichbare Beschriftungen wie die Vorschau enthält.
+- [x] React-/TypeScript-/Vite-Projekt initialisieren.
+- [x] MapLibre GL JS mit OpenFreeMap integrieren.
+- [x] Lizenzbedingungen, Attribution, CORS und unterstützte Kartenstile überprüfen.
+- [x] Frühen Machbarkeitstest für echten hochauflösenden PNG-Export durchführen (DIN A4, 300 dpi).
+- [x] Prüfen, dass ein hochauflösender Export denselben Ausschnitt und vergleichbare Beschriftungen wie die Vorschau enthält.
 
 ### Phase 2 – Format und Kartenausschnitt
 
-- [ ] Papierformate, Hoch-/Querformat und benutzerdefinierte Maße implementieren.
-- [ ] Auswahlrahmen mit korrekt berechnetem Seitenverhältnis und abgedunkeltem Außenbereich implementieren.
-- [ ] Verschieben und Zoomen unter dem Rahmen ermöglichen.
-- [ ] Druckabmessungen und Pixelmaße anzeigen.
-- [ ] Kamera-/Ausschnittzustand unabhängig von Fenstergröße speichern und wiederherstellen.
-- [ ] Kartenstilwechsel implementieren.
+- [x] Papierformate, Hoch-/Querformat und benutzerdefinierte Maße implementieren.
+- [x] Auswahlrahmen mit korrekt berechnetem Seitenverhältnis und abgedunkeltem Außenbereich implementieren.
+- [x] Verschieben und Zoomen unter dem Rahmen ermöglichen.
+- [x] Druckabmessungen und Pixelmaße anzeigen.
+- [x] Kamera-/Ausschnittzustand unabhängig von Fenstergröße speichern und wiederherstellen.
+- [x] Kartenstilwechsel implementieren.
 
 ### Phase 3 – Routen und Stopps
 
-- [ ] Werkzeugmodi und Pointer-Eingaben implementieren.
-- [ ] Freihandzeichnung in geografische Koordinaten überführen.
-- [ ] Geometrie vereinfachen und behutsam glätten.
-- [ ] Gleichmäßige Punktverteilung und Linienrendering implementieren.
-- [ ] Getrennte Routenabschnitte unterstützen.
-- [ ] Stopps setzen, verschieben, nummerieren und löschen.
-- [ ] Undo/Redo und Löschen implementieren.
+- [x] Werkzeugmodi und Pointer-Eingaben implementieren.
+- [x] Freihandzeichnung in geografische Koordinaten überführen.
+- [x] Geometrie vereinfachen und behutsam glätten.
+- [x] Gleichmäßige Punktverteilung und Linienrendering implementieren.
+- [x] Getrennte Routenabschnitte unterstützen.
+- [x] Stopps setzen, verschieben, nummerieren und löschen.
+- [x] Undo/Redo und Löschen implementieren.
 
 ### Phase 4 – Gestaltung und Export
 
-- [ ] Kompakte Einstellungsleiste für Routen- und Stoppstile implementieren.
-- [ ] Live-Vorschau aller Parameter sicherstellen.
-- [ ] Export-Renderer für Karte und Overlays vervollständigen.
-- [ ] PNG-Download mit exakten Zielpixelmaßen und korrekter Attribution implementieren.
-- [ ] DPI-Metadaten, 600-dpi-Option und Fehlerbehandlung ergänzen.
+- [x] Kompakte Einstellungsleiste für Routen- und Stoppstile implementieren.
+- [x] Live-Vorschau aller Parameter sicherstellen.
+- [x] Export-Renderer für Karte und Overlays vervollständigen.
+- [x] PNG-Download mit exakten Zielpixelmaßen und korrekter Attribution implementieren.
+- [x] DPI-Metadaten, 600-dpi-Option und Fehlerbehandlung ergänzen.
 - [ ] Optional JPEG unterstützen.
 
 ### Phase 5 – Speicherung, Qualität und Deployment
 
-- [ ] Versioniertes Projekt-JSON und Importvalidierung implementieren.
-- [ ] Autosave und Wiederherstellung implementieren.
-- [ ] Unit- und Browser-Tests erstellen.
-- [ ] Bedienoberfläche auf unnötige Elemente reduzieren und kleinere Fenstergrößen berücksichtigen.
-- [ ] README mit Start-, Build- und Deployment-Anleitung erstellen.
-- [ ] GitHub-Pages-Deployment konfigurieren.
+- [x] Versioniertes Projekt-JSON und Importvalidierung implementieren.
+- [x] Autosave und Wiederherstellung implementieren.
+- [x] Unit- und Browser-Tests erstellen.
+- [x] Bedienoberfläche auf unnötige Elemente reduzieren und kleinere Fenstergrößen berücksichtigen.
+- [x] README mit Start-, Build- und Deployment-Anleitung erstellen.
+- [x] GitHub-Pages-Deployment konfigurieren.
 
 ## 7. Abnahmekriterien
 
@@ -297,3 +297,10 @@ Eine separate MapLibre-Instanz mit passender logischer Viewportgröße und erhö
 - UI-Texte auf notwendige Bezeichnungen beschränken; keine redundanten Überschriften oder erklärenden Textblöcke.
 - Sinnvolle technische Entscheidungen eigenständig treffen; keine zusätzlichen Produktfunktionen ohne erkennbaren Bedarf einführen. Abweichungen vom Plan und Einschränkungen dokumentieren.
 - Zum Abschluss Build und Tests ausführen und verbleibende Einschränkungen transparent nennen.
+
+## 10. Umsetzung und Prüfung
+
+- Die Druckvorschau und der Export nutzen dieselbe logische Kartenfläche. Die Vorschau zeigt außerhalb des Druckrahmens eine abgedunkelte Umgebungskarte.
+- Kartendaten, Stile und Attribution wurden anhand der öffentlichen [OpenFreeMap-Nutzungsbedingungen](https://openfreemap.org/tos/), der [OpenFreeMap-Stillizenzen](https://github.com/hyperknot/openfreemap-styles) und der [OpenStreetMap-Attributionsrichtlinien](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) geprüft.
+- Der Browser-Test mit OpenFreeMap bestätigt A4 quer bei 300 dpi mit 3508 × 2480 Pixeln. Der Test mit lokalen Kartenfixtures vergleicht Karte und Overlays bei A5 quer in 300 und 600 dpi.
+- Das Laufzeitlimit des Software-WebGL-Renderers im Testbrowser greift bei A4 quer in 600 dpi. Der Editor meldet die verfügbare Grafikgrenze. JPEG und Topografie bleiben optionale Erweiterungen.
