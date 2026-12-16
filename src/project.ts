@@ -22,6 +22,11 @@ export const maxRoutePoints = 20_000
 export const maxRouteLongitude = 3600
 export const maxRoutes = 500
 export const maxStops = 500
+export const maxLabels = 200
+export const maxLabelLength = 120
+export const minLabelSize = 10
+export const maxLabelSize = 72
+export const labelFonts = { sans: 'Sans serif', serif: 'Serif', mono: 'Monospace' } as const
 export const maxProjectBytes = 4 * 1024 * 1024
 
 const latitude = z.number().min(-maxLatitude).max(maxLatitude)
@@ -32,6 +37,11 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/i)
 const geometry = z.object({
   routes: z.array(z.object({ id, coordinates: z.array(coordinate).min(2).max(maxRoutePoints) })).max(maxRoutes),
   stops: z.array(z.object({ id, coordinate: center })).max(maxStops),
+  labels: z.array(z.object({
+    id, coordinate: center, text: z.string().max(maxLabelLength), color,
+    font: z.enum(['sans', 'serif', 'mono']), size: z.number().int().min(minLabelSize).max(maxLabelSize),
+    outline: z.boolean(), outlineColor: color,
+  })).max(maxLabels).default([]),
 })
 const paperSchema = z.object({
   preset: z.enum(['A5', 'A4', 'A3', 'square', 'custom']),
@@ -62,8 +72,8 @@ const schema = z.object({
     opacity: z.number().min(0.1).max(1),
   }),
   stopStyle: z.object({ color, size: z.number().min(12).max(48), outline: z.boolean(), numbered: z.boolean() }),
-}).refine(({ routes, stops }) => {
-  const ids = [...routes, ...stops].map((item) => item.id)
+}).refine(({ routes, stops, labels }) => {
+  const ids = [...routes, ...stops, ...labels].map((item) => item.id)
   if (new Set(ids).size !== ids.length || routes.reduce((total, route) => total + route.coordinates.length, 0) > maxRoutePoints) return false
   return routes.every(({ coordinates }) =>
     Math.abs(coordinates[0][0]) <= 180 &&
@@ -75,8 +85,13 @@ export type Project = z.infer<typeof schema>
 export type Paper = Project['paper']
 export type Geometry = z.infer<typeof geometry>
 export type Coordinate = Project['map']['center']
+export type MapLabel = Project['labels'][number]
 export type Camera = Pick<Project['map'], 'center' | 'zoom'>
-export type Tool = 'pan' | 'draw' | 'erase' | 'stop'
+export type Tool = 'pan' | 'draw' | 'erase' | 'stop' | 'label'
+
+export const defaultLabelStyle = {
+  text: 'Label', color: '#182724', font: 'sans', size: 28, outline: true, outlineColor: '#ffffff',
+} satisfies Omit<MapLabel, 'id' | 'coordinate'>
 
 export const defaultProject: Project = {
   version: 1,
@@ -85,6 +100,7 @@ export const defaultProject: Project = {
   map: { styleId: 'positron', showLabels: true, center: [10.45, 46.5], zoom: 6.05 },
   routes: [],
   stops: [],
+  labels: [],
   routeStyle: { color: '#b93927', pattern: 'dots', size: 7, spacing: 7, opacity: 1 },
   stopStyle: { color: '#9e3024', size: 25, outline: true, numbered: true },
 }

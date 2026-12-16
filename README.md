@@ -12,6 +12,8 @@ A static editor for photo book travel maps. Draw routes and stops over OpenStree
 4. In **Draw** or **Stop**, drag with two fingers, hold **Shift** while dragging, or drag with the middle mouse button to move the map. Pinch, scroll, or use the zoom buttons to zoom. The frame stays attached to the same geographic area. The area inside stays in color and the surrounding map is shaded gray. Select **Pan** or **Reset editing view** to see the full print frame again. The PNG and project file use the locked print area.
 5. Use **Export PNG** to download the picture. **Save project** downloads the settings and coordinates as JSON. **Open project** restores them. The browser also saves the current project locally.
 
+Use **Text** to place a custom label. Select the label on the map or in **Labels** to edit its text, font, size, color, and outline. Drag it to move it. Custom labels are saved with the project and rendered in the exported PNG.
+
 ## Development
 
 Use Node.js 24, npm, and a browser with WebGL 2.
