@@ -87,13 +87,13 @@ function contrast(color: string) {
   return luminance > 0.179 ? '#111914' : '#ffffff'
 }
 
-function drawStop(context: CanvasRenderingContext2D, point: Point, style: Project['stopStyle'], index: number, selected: boolean) {
-  const radius = style.size / 2
+function drawStop(context: CanvasRenderingContext2D, point: Point, style: Project['stopStyle'], index: number, selected: boolean, scale: number) {
+  const radius = style.size / 2 * scale
   context.beginPath()
   if (selected) {
-    context.arc(point.x, point.y, radius + 4, 0, Math.PI * 2)
+    context.arc(point.x, point.y, radius + 4 * scale, 0, Math.PI * 2)
     context.strokeStyle = '#125e57'
-    context.lineWidth = 2
+    context.lineWidth = 2 * scale
     context.stroke()
     context.beginPath()
   }
@@ -102,15 +102,15 @@ function drawStop(context: CanvasRenderingContext2D, point: Point, style: Projec
   context.fill()
   if (style.outline) {
     context.strokeStyle = contrast(style.color)
-    context.lineWidth = 2
+    context.lineWidth = 2 * scale
     context.stroke()
   }
   if (style.numbered) {
-    context.font = `700 ${Math.max(7, style.size * 0.48)}px system-ui, sans-serif`
+    context.font = `700 ${Math.max(7, style.size * 0.48) * scale}px system-ui, sans-serif`
     context.textAlign = 'center'
     context.textBaseline = 'middle'
     context.fillStyle = contrast(style.color)
-    context.fillText(String(index + 1), point.x, point.y + 0.5, style.size - 4)
+    context.fillText(String(index + 1), point.x, point.y + 0.5 * scale, (style.size - 4) * scale)
   }
 }
 
@@ -118,10 +118,11 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
   draft?: Coordinate[]
   selected?: string | null
   dragging?: { id: string; coordinate: Coordinate }
-  labelScale?: number
+  frameScale?: number
   draftLabel?: MapLabel
 } = {}) {
   const worldWidth = 512 * 2 ** map.getZoom()
+  const frameScale = options.frameScale ?? 1
   context.save()
   for (const route of project.routes) drawRoute(context, projectRoute(map, route.coordinates), project.routeStyle, size, worldWidth)
   if (options.draft && options.draft.length > 1) {
@@ -132,8 +133,8 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
   context.save()
   project.stops.forEach((stop, index) => {
     const coordinate = options.dragging?.id === stop.id ? options.dragging.coordinate : stop.coordinate
-    for (const point of markerPositions(map, coordinate, size, project.stopStyle.size / 2 + 5)) {
-      drawStop(context, point, project.stopStyle, index, stop.id === options.selected)
+    for (const point of markerPositions(map, coordinate, size, (project.stopStyle.size / 2 + 5) * frameScale)) {
+      drawStop(context, point, project.stopStyle, index, stop.id === options.selected, frameScale)
     }
   })
   context.restore()
@@ -148,7 +149,7 @@ export function drawOverlay(context: CanvasRenderingContext2D, map: Map, project
     const selected = label.id === options.selected
     if (!selected && !label.text.trim()) continue
     const coordinate = options.dragging?.id === label.id ? options.dragging.coordinate : label.coordinate
-    const bounds = labelBounds(context, label, options.labelScale)
+    const bounds = labelBounds(context, label, frameScale)
     context.font = bounds.font
     for (const point of markerPositions(map, coordinate, size, bounds.width / 2 + 5)) {
       if (selected) {
