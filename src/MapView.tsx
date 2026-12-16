@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from 'react'
 import type { Map } from 'maplibre-gl'
-import { Plus, Minus, RefreshCw, RotateCcw } from 'lucide-react'
+import { Lock, Plus, Minus, RefreshCw, RotateCcw } from 'lucide-react'
 import type { Point } from './geometry'
-import { fullView, inspectionCamera, inspectionLimit, maxInspectionZoom, zoomInspection } from './inspection'
+import { fullView, inspectionCamera, inspectionLimit, maxInspectionZoom, zoomInspection, type Inspection } from './inspection'
 import { createMap } from './mapRenderer'
 import { designSize, fitFrame } from './printFrame'
 import { maxZoom, minZoom, styleUrl, wrapLongitude, type Camera, type Project, type Tool } from './project'
@@ -39,6 +39,8 @@ export function MapView(props: Props) {
   const frameElement = useRef<HTMLDivElement>(null)
   const printCamera = useRef<Camera>({ center: project.map.center, zoom: project.map.zoom })
   const [inspection, setInspection] = useState(fullView)
+  const pinchOrigin = useRef<{ anchor: Point; view: Inspection } | null>(null)
+  const wasEditing = useRef(tool !== 'pan')
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
   const [maps, setMaps] = useState<{ context: Map; print: Map } | null>(null)
   const [status, setStatus] = useState('loading')
@@ -102,7 +104,7 @@ export function MapView(props: Props) {
       printCamera.current = cameraOf(preview)
     }
     function publishCamera() {
-      if (applying.current) return
+      if (applying.current || latest.current.tool !== 'pan') return
       latest.current.onCamera(printCamera.current)
     }
     function markReady() {
@@ -184,27 +186,40 @@ export function MapView(props: Props) {
 
   useLayoutEffect(() => {
     if (editing) return
+    pinchOrigin.current = null
     setInspection(fullView)
   }, [editing])
 
   useLayoutEffect(() => {
     const context = maps?.context
     if (!context) return
+    const enteringEdit = editing && !wasEditing.current
+    wasEditing.current = editing
     context.stop()
+    // Preserve the last visible frame even if the user switches tools during a pan animation.
+    if (enteringEdit && !sameCamera(printCamera.current, latest.current.project.map)) {
+      latest.current.onCamera(printCamera.current)
+    }
     const handlers = [context.dragPan, context.scrollZoom, context.boxZoom, context.doubleClickZoom, context.touchZoomRotate, context.keyboard]
     for (const handler of handlers) {
       if (tool === 'pan') handler.enable()
       else handler.disable()
     }
     context.touchZoomRotate.disableRotation()
-  }, [maps, tool])
+  }, [maps, tool, editing])
 
-  function inspectBetween(from: Point, to: Point, factor: number) {
+  function frameAnchor(point: Point) {
     const rect = frameElement.current!.getBoundingClientRect()
-    const toFrame = (point: Point) => ({ x: (point.x - rect.left) / rect.width, y: (point.y - rect.top) / rect.height })
-    const start = toFrame(from)
-    const end = toFrame(to)
-    setInspection((current) => zoomInspection(current, start, end, factor, zoomLimit))
+    return { x: (point.x - rect.left) / rect.width, y: (point.y - rect.top) / rect.height }
+  }
+
+  function startPinch(point: Point) {
+    pinchOrigin.current = { anchor: frameAnchor(point), view: inspection }
+  }
+
+  function zoomPinch(factor: number) {
+    const origin = pinchOrigin.current
+    if (origin && editing) setInspection(zoomInspection(origin.view, origin.anchor, factor, zoomLimit))
   }
 
   useLayoutEffect(() => {
@@ -213,9 +228,9 @@ export function MapView(props: Props) {
     function wheel(event: WheelEvent) {
       if (event.ctrlKey || !event.deltaY) return
       event.preventDefault()
-      const point = { x: event.clientX, y: event.clientY }
+      const anchor = frameAnchor({ x: event.clientX, y: event.clientY })
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 300 : 1
-      inspectBetween(point, point, 2 ** (-event.deltaY * unit / 260))
+      setInspection((current) => zoomInspection(current, anchor, 2 ** (-event.deltaY * unit / 260), zoomLimit))
     }
     frame.addEventListener('wheel', wheel, { passive: false })
     return () => frame.removeEventListener('wheel', wheel)
@@ -223,7 +238,7 @@ export function MapView(props: Props) {
 
   function adjustZoom(step: number) {
     if (editing) {
-      setInspection((current) => zoomInspection(current, zoomCenter, zoomCenter, step > 0 ? 2 : 0.5, zoomLimit))
+      setInspection((current) => zoomInspection(current, zoomCenter, step > 0 ? 2 : 0.5, zoomLimit))
     } else if (step > 0) {
       maps?.context.zoomIn({ duration: 180 })
     } else {
@@ -232,12 +247,13 @@ export function MapView(props: Props) {
   }
 
   return <div ref={stage} className={`map-stage mode-${tool}`}>
-    <div ref={contextElement} className="surrounding-map" />
+    <div ref={contextElement} className="surrounding-map" inert={editing} />
     {measurable && <div
       ref={frameElement}
       className="paper-frame"
       data-testid="print-frame"
       data-map-status={status}
+      data-frame-locked={editing}
       data-editing-zoom={editing ? inspection.scale : 1}
       style={{ width: frame.width, height: frame.height }}
     >
@@ -246,15 +262,16 @@ export function MapView(props: Props) {
         transform: `scale(${scale}, ${frame.height / design.height})`,
       }}>
         <div ref={printElement} className="print-map" aria-hidden="true" />
-        <RouteEditor {...props} map={maps?.print ?? null} size={design} scale={scale} project={project} selected={selected} tool={tool} ready={loaded} onPinch={inspectBetween} />
+        <RouteEditor {...props} map={maps?.print ?? null} size={design} scale={scale} project={project} selected={selected} tool={tool} ready={loaded} onPinchStart={startPinch} onPinch={zoomPinch} />
       </div>
       <span className="frame-corner top-left" /><span className="frame-corner top-right" />
       <span className="frame-corner bottom-left" /><span className="frame-corner bottom-right" />
     </div>}
     {props.toolbar}
-    {editing && inspection.scale > 1 && <output className="editing-zoom" aria-label="Editing zoom">
-      Editing zoom {Math.round(inspection.scale * 100)}%
-    </output>}
+    {editing && <div className="frame-lock">
+      <Lock size={13} aria-hidden="true" />
+      <span>Print frame locked{inspection.scale > 1 && ` · ${Math.round(inspection.scale * 100)}%`}</span>
+    </div>}
     <div className="zoom-controls" role="group" aria-label="Map zoom">
       <button type="button" className="icon-button" title="Zoom in" aria-label="Zoom in"
         disabled={!loaded || (editing && inspection.scale >= zoomLimit)} onClick={() => adjustZoom(1)}><Plus size={19} /></button>
