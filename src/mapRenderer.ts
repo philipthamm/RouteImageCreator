@@ -22,9 +22,12 @@ export function mapStyleTransform(showLabels: boolean): MapOptions['transformSty
   if (showLabels) return undefined
   return (_previous, style) => ({
     ...style,
-    layers: style.layers.map((layer) => layer.type === 'symbol' && layer.layout?.['text-field'] !== undefined
-      ? { ...layer, layout: { ...layer.layout, 'text-field': '' } }
-      : layer),
+    layers: style.layers
+      // Road labels use shield icons as backgrounds, so hide the entire label layer.
+      .filter((layer) => !(layer.type === 'symbol' && layer['source-layer'] === 'transportation_name'))
+      .map((layer) => layer.type === 'symbol' && layer.layout?.['text-field'] !== undefined
+        ? { ...layer, layout: { ...layer.layout, 'text-field': '' } }
+        : layer),
   })
 }
 
