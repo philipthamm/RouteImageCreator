@@ -23,6 +23,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Squash the tested pull request and dispatch main CI
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
