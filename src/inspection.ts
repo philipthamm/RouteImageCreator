@@ -17,7 +17,9 @@ export function inspectionLimit(zoom: number) {
 }
 
 export function navigateInspection(view: Inspection, from: Point, to: Point, factor: number, limit: number): Inspection {
-  const scale = Math.max(1, Math.min(limit, view.scale * factor))
+  // Ignore rounding differences between touch coordinates during a two-finger drag.
+  const zoom = Math.abs(factor - 1) < 1e-6 ? view.scale : view.scale * factor
+  const scale = Math.max(1, Math.min(limit, zoom))
   if (scale === view.scale && from.x === to.x && from.y === to.y) return view
   // Zooming back to 100% recenters the frame while still following the drag.
   const base = scale === 1 && view.scale > 1 ? fullView : view
