@@ -13,7 +13,7 @@ function crc32(bytes: Uint8Array) {
 export async function embedPngDpi(image: Blob, dpi: number) {
   const bytes = new Uint8Array(await image.arrayBuffer())
   const chunks = new DataView(bytes.buffer)
-  if (!pngSignature.every((value, index) => bytes[index] === value)) throw new Error('PNG konnte nicht kodiert werden.')
+  if (!pngSignature.every((value, index) => bytes[index] === value)) throw new Error('The PNG could not be encoded.')
 
   const phys = new Uint8Array(physSize)
   const data = new DataView(phys.buffer)
@@ -38,5 +38,5 @@ export async function embedPngDpi(image: Blob, dpi: number) {
     if (type === 'IEND') return new Blob(parts, { type: 'image/png' })
     offset = end
   }
-  throw new Error('Das erzeugte PNG ist unvollständig.')
+  throw new Error('The generated PNG is incomplete.')
 }

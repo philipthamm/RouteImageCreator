@@ -6,7 +6,7 @@ import { embedPngDpi } from './png'
 const pixelBudget = 72_000_000
 
 function unsupported() {
-  return new Error('Diese Auflösung übersteigt die Grafik- oder Speichergrenzen des Browsers. Wähle 300 dpi oder ein kleineres Format.')
+  return new Error('This resolution exceeds the browser graphics or memory limits. Choose 300 dpi or a smaller paper size.')
 }
 
 export async function exportPng(project: Project, draw?: (context: CanvasRenderingContext2D, map: ReturnType<typeof createMap>) => void) {
@@ -34,13 +34,13 @@ export async function exportPng(project: Project, draw?: (context: CanvasRenderi
     })
     const canvas = map.getCanvas()
     const gl = canvas.getContext('webgl2')
-    if (!gl) throw new Error('Für den Export ist WebGL 2 erforderlich.')
+    if (!gl) throw new Error('Export requires WebGL 2.')
     const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
     const [viewportWidth, viewportHeight] = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array
     if (width > Math.min(limit, viewportWidth) || height > Math.min(limit, viewportHeight)) throw unsupported()
 
     function verifyBuffer() {
-      if (!gl || gl.isContextLost()) throw new Error('Die Grafikverbindung (WebGL) ging während des Exports verloren.')
+      if (!gl || gl.isContextLost()) throw new Error('The WebGL context was lost during export.')
       if (gl.drawingBufferWidth < target.width || gl.drawingBufferHeight < target.height) throw unsupported()
     }
     map.setPixelRatio(pixelRatio)

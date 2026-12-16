@@ -25,10 +25,10 @@ describe('project files', () => {
     }
     expect(project.routes[0].coordinates[1][0]).toBe(181)
     expect(parseProject(JSON.stringify(project))).toEqual(project)
-    expect(() => parseProject(JSON.stringify({ ...project, version: 2 }))).toThrow('Projektformat')
-    expect(() => parseProject(JSON.stringify({ ...project, map: { ...project.map, center: [1000, 0] } }))).toThrow('Koordinaten')
-    expect(() => parseProject(JSON.stringify({ ...project, paper: { ...project.paper, widthMm: 12 } }))).toThrow('Einstellungen')
-    expect(() => parseProject(JSON.stringify({ ...project, routes: [...project.routes, ...project.routes] }))).toThrow('Einstellungen')
+    expect(() => parseProject(JSON.stringify({ ...project, version: 2 }))).toThrow('project format')
+    expect(() => parseProject(JSON.stringify({ ...project, map: { ...project.map, center: [1000, 0] } }))).toThrow('coordinates')
+    expect(() => parseProject(JSON.stringify({ ...project, paper: { ...project.paper, widthMm: 12 } }))).toThrow('settings')
+    expect(() => parseProject(JSON.stringify({ ...project, routes: [...project.routes, ...project.routes] }))).toThrow('settings')
   })
 })
 
@@ -41,4 +41,10 @@ it('undos and redoes geographic edits while retaining later presentation changes
   expect(undone.project.routeStyle.pattern).toBe('solid')
   expect(projectReducer(undone, { type: 'redo' }).project).toEqual(styled.project)
   expect(projectReducer(undone, { type: 'import', project: defaultProject }).future).toEqual([])
+})
+
+it('defaults the export preference for existing project files and persists a changed preference', () => {
+  const { noInfoContainer, ...existing } = defaultProject
+  expect(parseProject(JSON.stringify(existing)).noInfoContainer).toBe(false)
+  expect(parseProject(JSON.stringify({ ...existing, noInfoContainer: true })).noInfoContainer).toBe(true)
 })

@@ -1,20 +1,20 @@
 # RouteImageCreator
 
-Statischer Editor für Reisekarten im Fotobuch. Zeichne freie Routen und Stopps über OpenStreetMap-Karten und exportiere den gewählten Druckausschnitt als PNG.
+A static editor for photo book travel maps. Draw routes and stops over OpenStreetMap maps and export the print area as a high-resolution PNG.
 
-[Editor öffnen](https://philipthamm.github.io/RouteImageCreator/)
+[Open the editor](https://philipthamm.github.io/RouteImageCreator/)
 
-## Bedienung
+## Editor
 
-1. Papierformat, Ausrichtung, Auflösung und Kartenstil wählen.
-2. Die Karte unter dem Druckrahmen verschieben und zoomen.
-3. Im Werkzeug **Zeichnen** die Route mit gedrücktem Zeiger skizzieren. Jeder Strich wird als eigener Abschnitt gespeichert.
-4. Mit **Stopp** Marker setzen, durch Ziehen verschieben und ausgewählte Marker löschen. Die Werkzeugleiste bietet Rückgängig und Wiederholen.
-5. Mit **PNG exportieren** den Druckausschnitt herunterladen. **Projektdatei** speichert alle Einstellungen und Koordinaten als JSON. **Öffnen** lädt die Datei. Der Browser speichert das aktuelle Projekt zusätzlich lokal.
+1. Set the paper size, orientation and resolution in **Paper**. Choose a style in **Map**.
+2. Use **Pan** to position the map inside the print frame.
+3. Use **Draw** to sketch the route and **Stop** to add markers. Each stroke is saved as a separate segment. Drag a stop to move it. **Route** and **Stops** contain styling and deletion controls.
+4. In **Draw** or **Stop**, pinch, use the mouse wheel, or use the zoom buttons for a closer view. Move two fingers together to pan within the enlarged view. **Reset editing zoom** returns to the full print frame. The PNG and project file use the original print area.
+5. Use **Export PNG** to download the picture. **Save project** downloads the settings and coordinates as JSON. **Open project** restores them. The browser also saves the current project locally.
 
-## Entwicklung
+## Development
 
-Voraussetzungen sind Node.js 24, npm und ein Browser mit WebGL 2.
+Use Node.js 24, npm, and a browser with WebGL 2.
 
 ```sh
 npm ci
@@ -25,24 +25,24 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Der Browser-Test verwendet lokale Kartenfixtures. Ein zusätzlicher Test überprüft den öffentlichen OpenFreeMap-Dienst und vergleicht seine Druckvorschau mit dem PNG.
+The browser tests use local map fixtures. An additional test loads real OpenFreeMap tiles and compares the print preview to the exported PNG.
 
 ```sh
 ROUTE_TEST_LIVE=1 npm run test:e2e -g 'real OpenFreeMap'
 ```
 
-GitHub Actions prüft Pull Requests mit Vitest, einem Produktionsbuild und Playwright. Erfolgreich geprüfte, veröffentlichte Pull Requests aus dem eigenen Repository werden per Squash in `main` übernommen. GitHub Pages veröffentlicht den geprüften Build aus `main`. Für andere statische Hostings genügt der Inhalt von `dist/`.
+GitHub Actions runs Vitest, a production build, and Playwright for pull requests. Ready pull requests from this repository are squash-merged into `main` after CI passes. GitHub Pages publishes the tested build from `main`. To deploy to another static host, publish the contents of `dist/`.
 
-## Druckexport
+## Print export
 
-MapLibre rendert den Kartenausschnitt mit derselben logischen Kamerafläche wie die Vorschau und mit der für den Druck erforderlichen Pixelzahl. Das PNG enthält die Karte, Routen, Stopps, Quellenangaben und die DPI-Metadaten. A4 quer ergibt 3508 × 2480 Pixel bei 300 dpi und 7016 × 4961 Pixel bei 600 dpi.
+MapLibre renders the saved print area at the requested pixel dimensions. The PNG includes the map, routes, stops, and DPI metadata. A4 landscape is 3508 × 2480 pixels at 300 dpi and 7016 × 4961 pixels at 600 dpi.
 
-Benutzerdefinierte Seitenlängen liegen zwischen 10 und 1000 mm. Das tatsächliche Exportlimit hängt von GPU, Browser und Auflösung ab. Der Editor begrenzt zudem den Renderpuffer auf 72 Megapixel und meldet das Überschreiten der Grenzen. JPEG und eine topografische Ansicht sind optionale Erweiterungen.
+Custom side lengths range from 10 to 1000 mm. The export limit depends on the GPU, browser, and resolution. The editor caps the render buffer at 72 megapixels and reports when the selected resolution exceeds the available limits. JPEG and a topographic style are optional future additions.
 
-## Kartendaten und Lizenz
+## Map data and licenses
 
-Der Anwendungscode steht unter der MIT-Lizenz. Der Produktionsbuild enthält die Lizenzhinweise der gebündelten Abhängigkeiten in `THIRD_PARTY_LICENSES.txt`. [MIT-Lizenz](LICENSE)
+The application code is under the MIT license. The production build includes bundled dependency notices in `THIRD_PARTY_LICENSES.txt`. [MIT license](LICENSE)
 
-Die Kartenstile Positron, Liberty und Bright kommen aus [OpenFreeMap Styles](https://github.com/hyperknot/openfreemap-styles). Stile, Kartenkacheln und Kartenbeschriftungen werden beim Anzeigen und Rendern über den öffentlichen [OpenFreeMap-Dienst](https://openfreemap.org/tos/) geladen. Projektdaten und Bildexport bleiben im Browser.
+The editor loads Positron, Liberty, and Bright styles, map tiles, and fonts from OpenFreeMap. The browser keeps project data and performs the image export locally. [OpenFreeMap styles](https://github.com/hyperknot/openfreemap-styles) · [OpenFreeMap terms](https://openfreemap.org/tos/)
 
-Die Karte enthält Daten von © OpenStreetMap-Mitwirkenden (ODbL), bereitgestellt über OpenMapTiles und OpenFreeMap. Der Editor zeigt die Quellen auf der Seite und im PNG. [OpenStreetMap-Lizenz und Quellenangaben](https://www.openstreetmap.org/copyright)
+The editor credits OpenStreetMap contributors (ODbL), OpenMapTiles, and OpenFreeMap on the page and in the default PNG. **No info Container** in **Paper** exports the map without the on-image credit block. Use **Download map credits** to place the credits alongside the map when publishing it in a layout, including the printed credit URL for a photo book. Keep the default inline credits for a standalone published PNG. [OpenStreetMap attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) · [OpenMapTiles attribution](https://openmaptiles.org/docs/terminology/attribution/)

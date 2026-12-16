@@ -41,11 +41,12 @@ const paperSchema = z.object({
   if (preset === 'custom') return true
   const [short, long] = presets[preset]
   return Math.min(widthMm, heightMm) === short && Math.max(widthMm, heightMm) === long
-}, 'Abmessungen passen nicht zum Papierformat.')
+}, 'The dimensions do not match the paper format.')
 
 const schema = z.object({
   version: z.literal(1),
   paper: paperSchema,
+  noInfoContainer: z.boolean().default(false),
   map: z.object({ styleId: z.enum(['positron', 'liberty', 'bright']), center, zoom: z.number().min(minZoom).max(maxZoom) }),
   ...geometry.shape,
   routeStyle: z.object({
@@ -62,7 +63,7 @@ const schema = z.object({
     Math.abs(coordinates[0][0]) <= 180 &&
     coordinates.every(([lng], index) => index === 0 || Math.abs(lng - coordinates[index - 1][0]) <= 180.00000001),
   )
-}, 'Ungültige Kennungen oder Routenkoordinaten.')
+}, 'Invalid identifiers or route coordinates.')
 
 export type Project = z.infer<typeof schema>
 export type Paper = Project['paper']
@@ -73,6 +74,7 @@ export type Tool = 'pan' | 'draw' | 'stop'
 
 export const defaultProject: Project = {
   version: 1,
+  noInfoContainer: false,
   paper: { preset: 'A4', widthMm: 297, heightMm: 210, dpi: 300 },
   map: { styleId: 'positron', center: [10.45, 46.5], zoom: 6.05 },
   routes: [],
@@ -86,18 +88,18 @@ export function pixels({ widthMm, heightMm, dpi }: Paper) {
 }
 
 export function parseProject(json: string): Project {
-  if (json.length > maxProjectBytes || new Blob([json]).size > maxProjectBytes) throw new Error('Die Projektdatei ist zu groß.')
+  if (json.length > maxProjectBytes || new Blob([json]).size > maxProjectBytes) throw new Error('The project file is too large.')
   let value: unknown
   try {
     value = JSON.parse(json)
   } catch {
-    throw new Error('Die Datei enthält kein gültiges JSON.')
+    throw new Error('The file does not contain valid JSON.')
   }
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1) {
-    throw new Error('Die Datei verwendet kein unterstütztes Projektformat.')
+    throw new Error('The project format is unsupported.')
   }
   const result = schema.safeParse(value)
-  if (!result.success) throw new Error('Die Projektdatei enthält ungültige Einstellungen oder Koordinaten.')
+  if (!result.success) throw new Error('The project file contains invalid settings or coordinates.')
   return result.data
 }
 

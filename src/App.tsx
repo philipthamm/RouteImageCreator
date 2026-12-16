@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Check, Download, FileDown, FolderOpen, Hand, MapPin, Pencil, Redo2, Route, Undo2, X } from 'lucide-react'
-import { drawAttribution, sources } from './attribution'
+import { drawAttribution, mapCredits, sources } from './attribution'
 import { download } from './download'
 import { exportPng } from './exportService'
 import { MapView, type MapController } from './MapView'
@@ -11,17 +11,15 @@ import { drawOverlay } from './routeRenderer'
 import { StylePanel } from './StylePanel'
 
 const tools = [
-  { id: 'pan', title: 'Karte verschieben', label: 'Verschieben', icon: Hand },
-  { id: 'draw', title: 'Route zeichnen', label: 'Zeichnen', icon: Pencil },
-  { id: 'stop', title: 'Stopp setzen', label: 'Stopp', icon: MapPin },
+  { id: 'pan', title: 'Pan map', label: 'Pan', icon: Hand },
+  { id: 'draw', title: 'Draw route', label: 'Draw', icon: Pencil },
+  { id: 'stop', title: 'Add stop', label: 'Stop', icon: MapPin },
 ] as const
 
-const exportPresets = { square: 'quadratisch', custom: 'individuell' } as const
-
 const hints = {
-  pan: 'Karte im Druckrahmen ausrichten',
-  draw: 'Mit gedrücktem Zeiger zeichnen',
-  stop: 'Klicken zum Setzen · Ziehen zum Verschieben',
+  pan: 'Position the map inside the print frame',
+  draw: 'Drag to draw. Pinch or use + and − to zoom.',
+  stop: 'Tap to add or drag to move. Pinch or use + and − to zoom.',
 }
 
 export function App() {
@@ -71,7 +69,7 @@ export function App() {
   function addRoute(coordinates: Coordinate[]) {
     const count = project.routes.reduce((sum, section) => sum + section.coordinates.length, 0)
     if (project.routes.length >= maxRoutes || count + coordinates.length > maxRoutePoints) {
-      setNotice({ message: 'Das Projekt hat die maximale Anzahl an Routenabschnitten oder Routenpunkten erreicht.', error: true })
+      setNotice({ message: 'This project has reached the limit for route segments or points.', error: true })
       return
     }
     const route = { id: crypto.randomUUID(), coordinates }
@@ -80,7 +78,7 @@ export function App() {
 
   function addStop(coordinate: Coordinate) {
     if (project.stops.length >= maxStops) {
-      setNotice({ message: 'Das Projekt hat die maximale Anzahl an Stopps erreicht.', error: true })
+      setNotice({ message: 'This project has reached the stop limit.', error: true })
       return
     }
     const stop = { id: crypto.randomUUID(), coordinate }
@@ -96,7 +94,7 @@ export function App() {
 
   function snapshot() {
     const camera = controller.current?.snapshot()
-    return { ...project, map: { ...project.map, ...camera } }
+    return camera ? { ...project, map: { ...project.map, center: camera.center, zoom: camera.zoom } } : project
   }
 
   async function importProject(event: ChangeEvent<HTMLInputElement>) {
@@ -104,19 +102,19 @@ export function App() {
     event.currentTarget.value = ''
     if (!file) return
     try {
-      if (file.size > maxProjectBytes) throw new Error('Die Projektdatei ist zu groß.')
+      if (file.size > maxProjectBytes) throw new Error('The project file is too large.')
       const imported = parseProject(await file.text())
       dispatch({ type: 'import', project: imported })
       setSelected(null)
       setTool('pan')
-      setNotice({ message: 'Projekt geöffnet.', error: false })
+      setNotice({ message: 'Project opened.', error: false })
     } catch (error) {
-      setNotice({ message: error instanceof Error ? error.message : 'Das Projekt konnte nicht geöffnet werden.', error: true })
+      setNotice({ message: error instanceof Error ? error.message : 'The project could not be opened.', error: true })
     }
   }
 
   function saveProject() {
-    download(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), 'reisekarte.json')
+    download(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), 'travel-map.json')
   }
 
   async function saveImage() {
@@ -129,29 +127,28 @@ export function App() {
     try {
       const file = await exportPng(current, (context, map) => {
         drawOverlay(context, map, current, size)
-        drawAttribution(context, size)
+        if (!current.noInfoContainer) drawAttribution(context, size)
       })
-      const { preset } = current.paper
-      const filename = preset === 'square' || preset === 'custom' ? exportPresets[preset] : preset.toLowerCase()
-      download(file, `reisekarte-${filename}-${current.paper.dpi}dpi.png`)
-      setNotice({ message: 'PNG ist fertig.', error: false })
+      const filename = current.paper.preset.toLowerCase()
+      download(file, `travel-map-${filename}-${current.paper.dpi}dpi.png`)
+      setNotice({ message: 'PNG is ready.', error: false })
     } catch (error) {
-      setNotice({ message: error instanceof Error ? error.message : 'Das PNG konnte nicht exportiert werden.', error: true })
+      setNotice({ message: error instanceof Error ? error.message : 'The PNG could not be exported.', error: true })
     } finally {
       exportActive.current = false
       setExporting(false)
     }
   }
 
-  const toolbar = <div className="map-toolbar" role="group" aria-label="Kartenwerkzeuge">
+  const toolbar = <div className="map-toolbar" role="group" aria-label="Map tools">
     {tools.map(({ id, title, label, icon: Icon }) => <button key={id} type="button" title={title} aria-label={title}
       aria-pressed={tool === id} onClick={() => { setTool(id); if (id !== 'stop') setSelected(null) }}>
       <Icon size={18} /><span>{label}</span>
     </button>)}
     <span className="toolbar-divider" aria-hidden="true" />
-    <button type="button" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled={!past.length}
+    <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!past.length}
       onClick={() => { dispatch({ type: 'undo' }); setSelected(null) }}><Undo2 size={18} /></button>
-    <button type="button" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen" disabled={!future.length}
+    <button type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!future.length}
       onClick={() => { dispatch({ type: 'redo' }); setSelected(null) }}><Redo2 size={18} /></button>
   </div>
 
@@ -159,11 +156,11 @@ export function App() {
     <header className="topbar">
       <div className="brand"><span className="brand-icon"><Route size={21} strokeWidth={2.2} /></span><h1>RouteImageCreator</h1></div>
       <div className="header-actions">
-        <button className="secondary-button project-button" type="button" aria-label="Projekt öffnen" title="Projekt öffnen" onClick={() => input.current?.click()}><FolderOpen size={18} /><span>Öffnen</span></button>
-        <input ref={input} type="file" accept=".json,application/json" aria-label="Projektdatei" hidden onChange={importProject} />
-        <button className="secondary-button project-button" type="button" aria-label="Projekt speichern" title="Projekt speichern" onClick={saveProject}><FileDown size={18} /><span>Projektdatei</span></button>
-        <button className="primary-button" type="button" aria-label={exporting ? 'Export läuft' : 'PNG exportieren'} disabled={!ready || exporting} onClick={saveImage}>
-          {exporting ? <span className="spinner" /> : <Download size={18} />}<span className="export-label-wide">{exporting ? 'Export läuft' : 'PNG exportieren'}</span><span className="export-label-compact" aria-hidden="true">PNG</span>
+        <button className="secondary-button project-button" type="button" aria-label="Open project" title="Open project" onClick={() => input.current?.click()}><FolderOpen size={18} /><span>Open</span></button>
+        <input ref={input} type="file" accept=".json,application/json" aria-label="Project file" hidden onChange={importProject} />
+        <button className="secondary-button project-button" type="button" aria-label="Save project" title="Save project" onClick={saveProject}><FileDown size={18} /><span>Project file</span></button>
+        <button className="primary-button" type="button" aria-label={exporting ? 'Exporting' : 'Export PNG'} disabled={!ready || exporting} onClick={saveImage}>
+          {exporting ? <span className="spinner" /> : <Download size={18} />}<span className="export-label-wide">{exporting ? 'Exporting' : 'Export PNG'}</span><span className="export-label-compact" aria-hidden="true">PNG</span>
         </button>
       </div>
     </header>
@@ -177,6 +174,8 @@ export function App() {
         </footer>
       </div>
       <StylePanel project={project} selected={selected}
+        onNoInfoContainer={(noInfoContainer) => dispatch({ type: 'update', update: (current) => ({ ...current, noInfoContainer }) })}
+        onDownloadCredits={() => download(new Blob([mapCredits], { type: 'text/plain' }), 'map-credits.txt')}
         onPaper={(paper) => dispatch({ type: 'update', update: (current) => ({ ...current, paper }) })}
         onMapStyle={(styleId) => dispatch({ type: 'update', update: (current) => ({ ...current, map: { ...current.map, styleId } }) })}
         onRouteStyle={(routeStyle) => dispatch({ type: 'update', update: (current) => ({ ...current, routeStyle }) })}
@@ -184,10 +183,10 @@ export function App() {
         onClearRoute={() => dispatch({ type: 'edit', update: (current) => ({ ...current, routes: [] }) })}
         onDeleteStop={deleteStop} />
     </div>
-    {!saved && <div className="storage-warning" role="status">Lokales Speichern ist in diesem Browser nicht verfügbar.</div>}
+    {!saved && <div className="storage-warning" role="status">Local storage is unavailable in this browser.</div>}
     {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}>
       {!notice.error && <Check size={18} />}<span>{notice.message}</span>
-      <button className="icon-button" type="button" aria-label="Meldung schließen" onClick={() => setNotice(null)}><X size={17} /></button>
+      <button className="icon-button" type="button" aria-label="Dismiss message" onClick={() => setNotice(null)}><X size={17} /></button>
     </div>}
   </main>
 }

@@ -1,14 +1,19 @@
 import type { Size } from './printFrame'
 
 export const sources = [
-  { title: '© OpenStreetMap-Mitwirkende', url: 'https://www.openstreetmap.org/copyright' },
+  { title: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
   { title: '© OpenMapTiles', url: 'https://openmaptiles.org/' },
   { title: 'OpenFreeMap', url: 'https://openfreemap.org/' },
 ]
 
+export const mapCredits = [
+  ...sources.map(({ title, url }) => `${title} — ${url}`),
+  'OpenMapTiles schema license (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/',
+].join('\n')
+
 export function drawAttribution(context: CanvasRenderingContext2D, { width, height }: Size) {
   const padding = Math.min(6, width * 0.025, height * 0.025)
-  const label = '© OpenStreetMap-Mitwirkende'
+  const label = '© OpenStreetMap contributors'
   const url = 'https://www.openstreetmap.org/copyright'
   const providers = '© OpenMapTiles · OpenFreeMap'
   let lines = [label, url, providers]
