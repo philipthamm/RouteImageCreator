@@ -22,13 +22,14 @@ interface Props extends EditCallbacks {
   selected: string | null
   tool: Tool
   ready: boolean
-  onPinchStart: (anchor: Point) => void
-  onPinch: (factor: number) => void
+  onNavigateStart: (anchor: Point) => void
+  onNavigate: (anchor: Point, factor: number) => void
 }
 
 type Gesture =
   | { kind: 'draw'; pointer: number; points: Point[] }
   | { kind: 'stop'; pointer: number; start: Point; id: string | null; moved: boolean; coordinate?: Coordinate }
+  | { kind: 'navigate'; pointer: number }
 
 function coordinateAt(map: LibreMap, point: Point, anchor?: number): Coordinate {
   const { lng, lat } = map.unproject([point.x, point.y])
@@ -100,7 +101,16 @@ export function RouteEditor(props: Props) {
   }
 
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
-    if (!map || !ready || tool === 'pan' || event.button !== 0) return
+    if (!map || !ready || tool === 'pan') return
+    if (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && event.shiftKey))) {
+      if (gesture.current || touches.current.size) return
+      gesture.current = { kind: 'navigate', pointer: event.pointerId }
+      event.currentTarget.setPointerCapture(event.pointerId)
+      event.preventDefault()
+      props.onNavigateStart({ x: event.clientX, y: event.clientY })
+      return
+    }
+    if (event.button !== 0) return
     if (event.pointerType === 'touch') {
       touches.current.add(event.pointerId)
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -130,6 +140,10 @@ export function RouteEditor(props: Props) {
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
     const active = gesture.current
     if (!map || !active || active.pointer !== event.pointerId) return
+    if (active.kind === 'navigate') {
+      props.onNavigate({ x: event.clientX, y: event.clientY }, 1)
+      return
+    }
     if (active.kind === 'draw') {
       const samples = event.nativeEvent.getCoalescedEvents?.()
       for (const sample of samples?.length ? samples : [event]) {
@@ -148,16 +162,15 @@ export function RouteEditor(props: Props) {
   function touchStart(event: TouchEvent<HTMLCanvasElement>) {
     pinchDistance.current = null
     if (!ready || tool === 'pan' || event.targetTouches.length !== 2) return
-    const [first, second] = touchPoints(event)
-    pinchDistance.current = Math.max(1, distance(first, second))
-    props.onPinchStart({ x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 })
+    const touch = touchGeometry(event)
+    pinchDistance.current = touch.distance
+    props.onNavigateStart(touch.center)
   }
 
   function touchMove(event: TouchEvent<HTMLCanvasElement>) {
     if (pinchDistance.current === null || event.targetTouches.length !== 2) return
-    const [first, second] = touchPoints(event)
-    // Only the distance changes the zoom. Moving both fingers together leaves the view in place.
-    props.onPinch(Math.max(1, distance(first, second)) / pinchDistance.current)
+    const touch = touchGeometry(event)
+    props.onNavigate(touch.center, touch.distance / pinchDistance.current)
   }
 
   function endTouch(event: PointerEvent<HTMLCanvasElement>) {
@@ -171,6 +184,7 @@ export function RouteEditor(props: Props) {
     const active = gesture.current
     if (!map || !active || active.pointer !== event.pointerId) return
     gesture.current = null
+    if (active.kind === 'navigate') return
     const point = pointAt(event)
     if (active.kind === 'draw') {
       if (distance(active.points[active.points.length - 1], point) >= 0.6) active.points.push(point)
@@ -218,8 +232,11 @@ function toCoordinates(map: LibreMap, points: Point[]) {
   return coordinates
 }
 
-function touchPoints({ targetTouches }: TouchEvent<HTMLCanvasElement>) {
+function touchGeometry({ targetTouches }: TouchEvent<HTMLCanvasElement>) {
   const first = targetTouches[0]
   const second = targetTouches[1]
-  return [{ x: first.clientX, y: first.clientY }, { x: second.clientX, y: second.clientY }] as const
+  return {
+    center: { x: (first.clientX + second.clientX) / 2, y: (first.clientY + second.clientY) / 2 },
+    distance: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)),
+  }
 }

@@ -18,8 +18,8 @@ const tools = [
 
 const hints = {
   pan: 'Position the map inside the print frame',
-  draw: 'Drag to draw. Pinch or use + and − to zoom.',
-  stop: 'Tap to add or drag to move. Pinch or use + and − to zoom.',
+  draw: 'Drag to draw. Two fingers or Shift-drag to pan.',
+  stop: 'Tap to add, drag to move. Two fingers or Shift-drag to pan.',
 }
 
 export function App() {

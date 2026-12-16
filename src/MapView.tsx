@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import type { Map } from 'maplibre-gl'
 import { Lock, Plus, Minus, RefreshCw, RotateCcw } from 'lucide-react'
 import type { Point } from './geometry'
-import { fullView, inspectionCamera, inspectionLimit, maxInspectionZoom, zoomInspection, type Inspection } from './inspection'
+import { fullView, inspectionCamera, inspectionLimit, maxInspectionZoom, navigateInspection, type Inspection } from './inspection'
 import { createMap } from './mapRenderer'
 import { designSize, fitFrame, type Frame } from './printFrame'
 import { maxZoom, styleUrl, wrapLongitude, type Camera, type Project, type Tool } from './project'
@@ -39,7 +39,7 @@ export function MapView(props: Props) {
   const fittedCamera = useRef(printCamera.current)
   const [inspection, setInspection] = useState(fullView)
   const [inspectedFrame, setInspectedFrame] = useState<Frame | null>(null)
-  const pinchOrigin = useRef<{ anchor: Point; view: Inspection } | null>(null)
+  const navigationOrigin = useRef<{ anchor: Point; view: Inspection } | null>(null)
   const wasEditing = useRef(tool !== 'pan')
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
   const [map, setMap] = useState<Map | null>(null)
@@ -176,7 +176,7 @@ export function MapView(props: Props) {
       map.touchZoomRotate.disableRotation()
       map.setMaxZoom(editing ? maxInspectionZoom : maxZoom)
       if (!editing) {
-        pinchOrigin.current = null
+        navigationOrigin.current = null
         setInspection(fullView)
       }
     } finally {
@@ -219,11 +219,13 @@ export function MapView(props: Props) {
       if (!sameCamera({ center: map.getCenter().toArray(), zoom: map.getZoom() }, camera)) {
         map.jumpTo(camera)
       }
-      if (view.scale === 1) {
+      if (view === fullView) {
         setInspectedFrame(null)
         return
       }
-      const center = map.project(print.center)
+      // Keep the frame on the same world copy if the map wraps the camera longitude.
+      const worldShift = 360 * Math.round((map.getCenter().lng - camera.center[0]) / 360)
+      const center = map.project([print.center[0] + worldShift, print.center[1]])
       const magnification = 2 ** (map.getZoom() - print.zoom)
       const width = design.width * magnification
       const height = design.height * magnification
@@ -241,13 +243,20 @@ export function MapView(props: Props) {
     }
   }
 
-  function startPinch(point: Point) {
-    pinchOrigin.current = { anchor: frameAnchor(point), view }
+  function startNavigation(point: Point) {
+    const visible = view !== fullView && inspectedFrame ? {
+      x: (inspectedFrame.x - baseFrame.x) / design.width,
+      y: (inspectedFrame.y - baseFrame.y) / design.height,
+      scale: view.scale,
+    } : view
+    navigationOrigin.current = { anchor: frameAnchor(point), view: visible }
   }
 
-  function zoomPinch(factor: number) {
-    const origin = pinchOrigin.current
-    if (origin && editing) setInspection(zoomInspection(origin.view, origin.anchor, factor, zoomLimit))
+  function navigate(point: Point, factor: number) {
+    const origin = navigationOrigin.current
+    if (origin && editing) {
+      setInspection(navigateInspection(origin.view, origin.anchor, frameAnchor(point), factor, zoomLimit))
+    }
   }
 
   useLayoutEffect(() => {
@@ -258,7 +267,7 @@ export function MapView(props: Props) {
       event.preventDefault()
       const anchor = frameAnchor({ x: event.clientX, y: event.clientY })
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 300 : 1
-      setInspection((current) => zoomInspection(current, anchor, 2 ** (-event.deltaY * unit / 260), zoomLimit))
+      setInspection((current) => navigateInspection(current, anchor, anchor, 2 ** (-event.deltaY * unit / 260), zoomLimit))
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
@@ -266,7 +275,8 @@ export function MapView(props: Props) {
 
   function adjustZoom(step: number) {
     if (editing) {
-      setInspection((current) => zoomInspection(current, { x: 0.5, y: 0.5 }, step > 0 ? 2 : 0.5, zoomLimit))
+      const center = { x: 0.5, y: 0.5 }
+      setInspection((current) => navigateInspection(current, center, center, step > 0 ? 2 : 0.5, zoomLimit))
     } else if (step > 0) {
       map?.zoomIn({ duration: 180 })
     } else {
@@ -274,7 +284,7 @@ export function MapView(props: Props) {
     }
   }
 
-  const printFrame = view.scale === 1 ? baseFrame : inspectedFrame ?? baseFrame
+  const printFrame = view === fullView ? baseFrame : inspectedFrame ?? baseFrame
   const left = printFrame.x * scaleX
   const top = printFrame.y * scaleY
   const width = printFrame.width * scaleX
@@ -293,7 +303,7 @@ export function MapView(props: Props) {
       }}>
         <div ref={mapElement} className="workspace-map" inert={editing} />
         <RouteEditor {...props} map={map} size={workspace} frame={printFrame} scale={scale} project={project}
-          selected={selected} tool={tool} ready={loaded} onPinchStart={startPinch} onPinch={zoomPinch} />
+          selected={selected} tool={tool} ready={loaded} onNavigateStart={startNavigation} onNavigate={navigate} />
       </div>
       <div className="print-shade" style={shade} aria-hidden="true" />
       <div className="paper-frame" data-testid="print-frame" data-map-status={status}
@@ -312,8 +322,8 @@ export function MapView(props: Props) {
         disabled={!loaded || (editing && view.scale >= zoomLimit)} onClick={() => adjustZoom(1)}><Plus size={19} /></button>
       <button type="button" className="icon-button" title="Zoom out" aria-label="Zoom out"
         disabled={!loaded || (editing && view.scale <= 1)} onClick={() => adjustZoom(-1)}><Minus size={19} /></button>
-      {editing && view.scale > 1 && <button type="button" className="icon-button" title="Reset editing zoom"
-        aria-label="Reset editing zoom" onClick={() => setInspection(fullView)}><RotateCcw size={17} /></button>}
+      {editing && view !== fullView && <button type="button" className="icon-button" title="Reset editing view"
+        aria-label="Reset editing view" onClick={() => setInspection(fullView)}><RotateCcw size={17} /></button>}
     </div>
     {!loaded && <div className="map-status" role="status">
       {status === 'loading' ? <><span className="spinner" />Loading map</> : <>

@@ -16,20 +16,19 @@ export function inspectionLimit(zoom: number) {
   return Math.min(8, 2 ** (maxInspectionZoom - zoom))
 }
 
-export function zoomInspection(view: Inspection, anchor: Point, factor: number, limit: number): Inspection {
+export function navigateInspection(view: Inspection, from: Point, to: Point, factor: number, limit: number): Inspection {
   const scale = Math.max(1, Math.min(limit, view.scale * factor))
-  if (scale === view.scale) return view
-  if (scale === 1) return fullView
-  const ratio = scale / view.scale
-  return {
-    x: anchor.x - (anchor.x - view.x) * ratio,
-    y: anchor.y - (anchor.y - view.y) * ratio,
-    scale,
-  }
+  if (scale === view.scale && from.x === to.x && from.y === to.y) return view
+  // Zooming back to 100% recenters the frame while still following the drag.
+  const base = scale === 1 && view.scale > 1 ? fullView : view
+  const ratio = scale / base.scale
+  const x = to.x - (from.x - base.x) * ratio
+  const y = to.y - (from.y - base.y) * ratio
+  return scale === 1 && x === 0 && y === 0 ? fullView : { x, y, scale }
 }
 
 export function inspectionCamera(camera: Camera, size: Size, view: Inspection): Camera {
-  if (view.scale === 1) return camera
+  if (view === fullView) return camera
   const center = MercatorCoordinate.fromLngLat(camera.center)
   const world = 512 * 2 ** camera.zoom
   const x = center.x + ((0.5 - view.x) / view.scale - 0.5) * size.width / world
