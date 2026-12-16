@@ -47,7 +47,12 @@ const schema = z.object({
   version: z.literal(1),
   paper: paperSchema,
   noInfoContainer: z.boolean().default(false),
-  map: z.object({ styleId: z.enum(['positron', 'liberty', 'bright']), center, zoom: z.number().min(minZoom).max(maxZoom) }),
+  map: z.object({
+    styleId: z.enum(['positron', 'liberty', 'bright']),
+    showLabels: z.boolean().default(true),
+    center,
+    zoom: z.number().min(minZoom).max(maxZoom),
+  }),
   ...geometry.shape,
   routeStyle: z.object({
     color, pattern: z.enum(['dots', 'dashes', 'solid']),
@@ -76,7 +81,7 @@ export const defaultProject: Project = {
   version: 1,
   noInfoContainer: false,
   paper: { preset: 'A4', widthMm: 297, heightMm: 210, dpi: 300 },
-  map: { styleId: 'positron', center: [10.45, 46.5], zoom: 6.05 },
+  map: { styleId: 'positron', showLabels: true, center: [10.45, 46.5], zoom: 6.05 },
   routes: [],
   stops: [],
   routeStyle: { color: '#b93927', pattern: 'dots', size: 7, spacing: 7, opacity: 1 },
